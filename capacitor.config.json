@@ -1,0 +1,8 @@
+{
+  "appId": "com.bms.bq4050monitor",
+  "appName": "Power Bank",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http"
+  }
+}
