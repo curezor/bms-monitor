@@ -1,0 +1,12 @@
+{
+  "name": "bms-monitor",
+  "version": "1.0.0",
+  "description": "BQ4050 BMS Web Monitor Android App",
+  "dependencies": {
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/android": "^6.1.2"
+  }
+}
