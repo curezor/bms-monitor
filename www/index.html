@@ -1,0 +1,3025 @@
+<!DOCTYPE html>
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BQ4050 BMS Web Monitor - ESP32 Telemetry</title>
+<!-- Tailwind CSS (Lokal Offline) -->
+<script src="./tailwind.js"></script>
+<!-- Chart.js (Lokal Offline) -->
+<script src="./chart.js"></script>
+<!-- Font Lokal: Plus Jakarta Sans & JetBrains Mono -->
+<link rel="stylesheet" href="./fonts.css"/>
+<script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bgDark: '#080a14',
+            cardDark: '#0f1325',
+            cardBorder: 'rgba(255, 255, 255, 0.08)',
+            neonPink: '#ff2d78',
+            neonPurple: '#a855f7',
+            neonCyan: '#06b6d4',
+            neonBlue: '#3b82f6',
+            neonGreen: '#10b981',
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            display: ['"Plus Jakarta Sans"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      background-color: #080a14;
+      color: #e2e8f0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+    }
+    .card-neon {
+      background: radial-gradient(120% 120% at 50% 0%, #131830 0%, #0c0f20 100%);
+      border: 1px solid rgba(139, 92, 246, 0.16);
+      backdrop-filter: blur(12px);
+    }
+    .card-neon:hover {
+      border-color: rgba(236, 72, 153, 0.28);
+    }
+    .gauge-banner {
+      background: linear-gradient(135deg, #1b0a3d 0%, #3d1066 45%, #b50a7c 100%);
+      box-shadow: 0 10px 30px -10px rgba(181, 10, 124, 0.45);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #080a14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #252e4d;
+      border-radius: 3px;
+    }
+
+    /* Recommended Charging card */
+    .charging-card-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .charging-chart-container {
+      width: 116px;
+      height: 116px;
+      flex: 0 0 116px;
+      position: relative;
+    }
+    .charging-svg-chart {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      transform: rotate(-90deg);
+    }
+    .charging-circle-bg {
+      fill: none;
+      stroke: #1b1f33;
+      stroke-width: 5;
+    }
+    .charging-circle-fg {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transition: stroke-dasharray 0.5s ease-out;
+    }
+    .charging-ring-inner { stroke: #ce45d0; }
+    .charging-ring-middle { stroke: #dd466c; }
+    .charging-ring-outer { stroke: #7646d8; }
+    .charging-data-container {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }
+    .charging-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .charging-section-title {
+      color: #7a8a9f;
+      font-size: 9px;
+      line-height: 1.3;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .charging-limit-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .charging-limit-cell {
+      min-width: 0;
+      padding: 5px 3px;
+      text-align: center;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .charging-limit-label {
+      display: block;
+      color: #7a8a9f;
+      font-size: 8px;
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+    }
+    .charging-limit-value {
+      display: block;
+      margin-top: 3px;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      line-height: 1.2;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .charging-data-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .charging-data-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .charging-data-title {
+      color: #7a8a9f;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .charging-data-value {
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .charging-indicator {
+      width: 100%;
+      height: 3px;
+      border-radius: 4px;
+    }
+    .charging-color-magenta { background: #ce45d0; }
+    .charging-color-coral { background: #dd466c; }
+    .charging-color-purple { background: #7646d8; }
+
+    @media (max-width: 380px) {
+      .charging-card-content { gap: 8px; }
+      .charging-chart-container {
+        width: 104px;
+        height: 104px;
+        flex-basis: 104px;
+      }
+      .charging-data-container { gap: 7px; }
+      .charging-limit-grid { gap: 3px; }
+      .charging-limit-cell { padding: 4px 2px; }
+      .charging-limit-value { font-size: 9px; }
+    }
+
+    /* Cell balancing */
+    .balancing-card {
+      background: radial-gradient(120% 120% at 50% 0%, #131a34 0%, #0c1329 100%);
+      border: 1px solid rgba(99, 102, 241, .18);
+    }
+    .balancing-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 9px;
+      margin-bottom: 13px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .balancing-title {
+      color: #dbe5f8;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .balancing-status {
+      flex: none;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(148,163,184,.18);
+      background: rgba(100,116,139,.10);
+      color: #94a3b8;
+      font: 700 8px/1.2 'JetBrains Mono', monospace;
+      letter-spacing: .35px;
+      white-space: nowrap;
+    }
+    .balancing-status.cell1-active {
+      color: #c4a5fd;
+      border-color: rgba(168,85,247,.28);
+      background: rgba(168,85,247,.09);
+    }
+    .balancing-status.cell2-active {
+      color: #93c5fd;
+      border-color: rgba(59,130,246,.28);
+      background: rgba(59,130,246,.09);
+    }
+    .balancing-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+      font: 700 10px/1.3 'JetBrains Mono', monospace;
+    }
+    .balancing-cell-label {
+      opacity: .48;
+      transition: opacity .25s ease, text-shadow .25s ease;
+      white-space: nowrap;
+    }
+    .balancing-cell-label.cell1 { color: #c084fc; }
+    .balancing-cell-label.cell2 { color: #60a5fa; }
+    .balancing-cell-label.active { opacity: 1; }
+    .balancing-cell-label.cell1.active { text-shadow: 0 0 4px rgba(168,85,247,.22); }
+    .balancing-cell-label.cell2.active { text-shadow: 0 0 4px rgba(59,130,246,.22); }
+    .balancing-bar-track {
+      display: flex;
+      width: 100%;
+      height: 11px;
+      border-radius: 6px;
+      background: #252d43;
+      margin-bottom: 9px;
+    }
+    .balancing-bar {
+      display: block;
+      height: 100%;
+      min-width: 0;
+      opacity: .42;
+      transition: width .45s cubic-bezier(.4,0,.2,1), opacity .25s ease, box-shadow .25s ease;
+    }
+    .balancing-bar.cell1 {
+      background: #a855f7;
+      border-radius: 6px 0 0 6px;
+    }
+    .balancing-bar.cell2 {
+      background: #3b82f6;
+      border-radius: 0 6px 6px 0;
+    }
+    .balancing-bar.cell1.active {
+      opacity: .92;
+      box-shadow: 0 0 5px 1px rgba(168,85,247,.28);
+    }
+    .balancing-bar.cell2.active {
+      opacity: .92;
+      box-shadow: 0 0 5px 1px rgba(59,130,246,.28);
+    }
+    .balancing-footnote {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: #64748b;
+      font: 8px 'JetBrains Mono', monospace;
+      letter-spacing: .55px;
+    }
+
+    /* Thermometer & Remaining Capacity / SOH */
+    .temp-reading-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+    .temp-reading-value {
+      min-width: 0;
+      font-size: clamp(15px, 4.5vw, 20px);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    .remain-capacity-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 9px;
+      width: 100%;
+      min-width: 0;
+    }
+    .remain-capacity-info {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .remain-capacity-label {
+      color: #9ca3af;
+      font-size: clamp(7px, 1.7vw, 9px);
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: .35px;
+      flex: 0 1 auto;
+    }
+    .remain-capacity-value {
+      color: #a1a1aa;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(7px, 1.75vw, 9px);
+      line-height: 1.2;
+      font-weight: 600;
+      letter-spacing: -.25px;
+      text-align: right;
+      white-space: nowrap;
+      text-shadow: none;
+      flex: 0 0 auto;
+    }
+    .remain-capacity-tickbar {
+      display: flex;
+      align-items: center;
+      gap: clamp(1px, .38vw, 2px);
+      width: 100%;
+      min-width: 0;
+    }
+    .remain-capacity-tick {
+      flex: 1 1 0;
+      min-width: 0;
+      height: clamp(14px, 3.9vw, 22px);
+      border-radius: 1.5px;
+      background-color: rgba(255, 255, 255, .14);
+      transition: background-color .25s ease, box-shadow .25s ease;
+    }
+
+    /* Lifecycle 2x2 Grid */
+    .lifecycle-subcard-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 3px;
+    }
+    .lifecycle-metric-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 8px;
+      min-width: 0;
+      min-height: 98px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, .065);
+      border-radius: 12px;
+      background: rgba(15, 19, 37, .90);
+      transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+    }
+    .lifecycle-metric-label {
+      display: block;
+      color: #a0aec4;
+      font: 700 10px/1.25 'JetBrains Mono', monospace;
+      letter-spacing: .65px;
+      text-transform: uppercase;
+    }
+    .lifecycle-subcard-grid .remain-capacity-info {
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      gap: 6px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .lifecycle-subcard-grid .remain-capacity-label {
+      flex: 0 0 auto;
+      font-size: clamp(7.5px, 1.3vw, 9px);
+      line-height: 1.25;
+      letter-spacing: .15px;
+      white-space: nowrap;
+    }
+    .lifecycle-subcard-grid .remain-capacity-value {
+      flex: 0 1 auto;
+      min-width: 0;
+      font-size: clamp(8.5px, 1.5vw, 10.5px);
+      line-height: 1.25;
+      text-align: left;
+      letter-spacing: -.4px;
+      white-space: nowrap;
+    }
+    .lifecycle-section-heading {
+      min-width: 0;
+      justify-content: flex-start;
+    }
+    .lifecycle-section-title {
+      display: block;
+      min-width: 0;
+      color: #e2e8f0;
+      font-size: clamp(9px, 2.65vw, 12px);
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: .25px;
+      white-space: nowrap;
+    }
+    .lifecycle-card-capacity:hover {
+      border-color: rgba(168, 85, 247, .45);
+      box-shadow: 0 0 16px rgba(168, 85, 247, .07);
+    }
+    .lifecycle-card-health:hover {
+      border-color: rgba(6, 182, 212, .45);
+      box-shadow: 0 0 16px rgba(6, 182, 212, .07);
+    }
+    .lifecycle-card-temperature:hover {
+      border-color: rgba(192, 132, 252, .45);
+      box-shadow: 0 0 16px rgba(192, 132, 252, .07);
+    }
+    .lifecycle-card-cycles:hover {
+      border-color: rgba(56, 189, 248, .45);
+      box-shadow: 0 0 16px rgba(56, 189, 248, .07);
+    }
+    .lifecycle-card-capacity .remain-capacity-value { color: #c4b5fd; }
+    .lifecycle-card-health .remain-capacity-value { color: #67e8f9; }
+    .lifecycle-card-temperature .temp-reading-value { color: #e9d5ff; }
+    .cycle-count-reading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+      margin-top: 3px;
+      color: #bae6fd;
+      font: 700 clamp(21px, 5.2vw, 27px)/1.1 'JetBrains Mono', monospace;
+      letter-spacing: -.7px;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 12px rgba(56, 189, 248, .16);
+    }
+    .lifecycle-card-temperature .temp-reading-row {
+      margin-top: 3px;
+      justify-content: space-between;
+    }
+    .lifecycle-card-capacity .remain-capacity-tickbar {
+      transform: translateY(clamp(10px, 3.8vw, 15px));
+    }
+    .lifecycle-card-health .remain-capacity-tickbar {
+      transform: translateY(clamp(8px, 2.8vw, 11px));
+    }
+    #lifecycleCycleCountVal {
+      flex: 0 1 auto;
+      min-width: 0;
+      text-align: left;
+      transform: translateY(2px);
+    }
+    .cycle-count-buffer-icon {
+      flex: 0 0 auto;
+      margin-left: auto;
+      color: #38bdf8;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 27px;
+      line-height: 1;
+      text-align: right;
+      filter: drop-shadow(0 0 5px rgba(56, 189, 248, .38));
+      animation: lifecycleBufferSpin 1.8s linear infinite;
+    }
+    @keyframes lifecycleBufferSpin {
+      to { transform: rotate(360deg); }
+    }
+    @media (max-width: 380px) {
+      .lifecycle-metric-card { min-height: 94px; padding: 9px 10px; }
+      .lifecycle-subcard-grid .remain-capacity-info { gap: 3px; }
+      .lifecycle-subcard-grid .remain-capacity-label { font-size: 7.2px; }
+      .lifecycle-subcard-grid .remain-capacity-value { font-size: 8.1px; }
+      .lifecycle-section-title { font-size: 9px; letter-spacing: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cycle-count-buffer-icon { animation: none; }
+    }
+
+    .temp-thermometer {
+      position: relative;
+      flex: 0 0 17px;
+      width: 17px;
+      height: 38px;
+      margin-right: 2px;
+      filter: drop-shadow(0 0 2px rgba(109, 40, 217, .18));
+    }
+    .temp-thermo-tube {
+      position: absolute;
+      top: 0;
+      left: 4px;
+      width: 9px;
+      height: 29px;
+      box-sizing: border-box;
+      overflow: hidden;
+      border: 1px solid rgba(167, 139, 250, .52);
+      border-radius: 7px 7px 4px 4px;
+      background: #160d27;
+      box-shadow: 0 0 3px rgba(109, 40, 217, .16);
+    }
+    .temp-thermo-tube::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      bottom: 4px;
+      left: 1px;
+      width: 1px;
+      border-radius: 2px;
+      background: rgba(216, 180, 254, .22);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .temp-thermo-tube::after {
+      content: '';
+      position: absolute;
+      inset: 4px 1px 3px auto;
+      width: 2px;
+      border-radius: 2px;
+      background: repeating-linear-gradient(to bottom, rgba(196, 181, 253, .30) 0 1px, transparent 1px 6px);
+      z-index: 2;
+    }
+    .temp-thermo-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 49%;
+      border-radius: 0 0 3px 3px;
+      background: linear-gradient(to top, #3b0764 0%, #6d28d9 48%, #a855f7 78%, #c084fc 100%);
+      box-shadow: 0 0 4px rgba(139, 92, 246, .30);
+      transition: height .35s ease;
+    }
+    .temp-thermo-bulb {
+      position: absolute;
+      left: 1px;
+      bottom: 0;
+      width: 15px;
+      height: 15px;
+      box-sizing: border-box;
+      border: 1px solid rgba(167, 139, 250, .58);
+      border-radius: 50%;
+      background: linear-gradient(145deg, #a855f7 0%, #6d28d9 48%, #3b0764 100%);
+      box-shadow: 0 0 4px rgba(109, 40, 217, .24);
+    }
+
+    /* Lifecycle Circle Beat */
+    .lifecycle-circle-beat {
+      position: relative;
+      width: min(100%, 250px);
+      aspect-ratio: 1 / 1;
+      margin: 9px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+    .lifecycle-circle-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .lifecycle-circle-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+      user-select: none;
+    }
+    .lifecycle-circle-reading {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 4px;
+      color: #82bcd9;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(30px, 8.5vw, 42px);
+      font-weight: 700;
+      line-height: .95;
+      letter-spacing: -.8px;
+      text-shadow: 0 0 18px rgba(124, 224, 255, .20);
+      font-variant-numeric: tabular-nums;
+    }
+    .lifecycle-circle-protocol {
+      max-width: 145px;
+      margin-top: 6px;
+      color: #6f9fc8;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 7px;
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      text-shadow: 0 0 10px rgba(51, 136, 235, .15);
+    }
+    @media (max-width: 380px) {
+      .lifecycle-circle-beat { width: min(100%, 224px); margin-top: 7px; }
+      .lifecycle-circle-reading { font-size: 31px; }
+      .lifecycle-circle-protocol { font-size: 6px; max-width: 135px; letter-spacing: .65px; }
+    }
+
+    /* Diagnostic status panel */
+    .diagnostic-panel {
+      background: linear-gradient(145deg, #172346 0%, #111d3d 56%, #101a36 100%);
+      border: 1px solid rgba(82, 116, 185, 0.26);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255,255,255,0.025);
+    }
+    .diagnostic-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+      margin-bottom: 8px;
+    }
+    .diagnostic-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .diagnostic-live-square {
+      width: 9px;
+      height: 9px;
+      flex: none;
+      background: #27bce7;
+      box-shadow: 0 0 9px rgba(39, 188, 231, 0.5);
+      animation: diagnosticIndicator 2.4s ease-in-out infinite;
+    }
+    .diagnostic-heading h3 {
+      color: #dce6f8;
+      font-size: 11px;
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: 1.05px;
+    }
+    .diagnostic-heading p {
+      color: #647b9f;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8px;
+      line-height: 1.4;
+      letter-spacing: .7px;
+      margin-top: 3px;
+    }
+    .diagnostic-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #7285a7;
+      font: 8px 'JetBrains Mono', monospace;
+      letter-spacing: .35px;
+    }
+    .diagnostic-meta span { white-space: nowrap; }
+    .diagnostic-meta .ok { color: #55d6ae; }
+    .diagnostic-meta .err { color: #ff4d5a; }
+    .diagnostic-live-square.is-alert {
+      background: #ff4d5a;
+      box-shadow: 0 0 9px rgba(255, 77, 90, 0.75);
+    }
+    .diagnostic-list {
+      display: flex;
+      flex-direction: column;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .diagnostic-row {
+      display: grid;
+      grid-template-columns: minmax(88px, 112px) minmax(90px, 1fr) minmax(92px, 132px);
+      align-items: center;
+      column-gap: clamp(8px, 2.4vw, 20px);
+      min-height: 34px;
+      padding: 4px 5px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.055);
+      cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .diagnostic-row:last-child { border-bottom: 0; }
+    .diagnostic-value,
+    .diagnostic-label {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      max-width: 100%;
+      min-height: 25px;
+      padding: 3px 6px;
+      margin-left: -6px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .diagnostic-row.is-selected .diagnostic-value,
+    .diagnostic-row.is-selected .diagnostic-label {
+      color: #f3e8ff;
+      background: rgba(139, 92, 246, .16);
+      border-color: rgba(168, 85, 247, .62);
+      box-shadow: 0 0 12px rgba(139, 92, 246, .13), inset 0 0 0 1px rgba(196, 181, 253, .06);
+    }
+    .diagnostic-row:focus-visible .diagnostic-value,
+    .diagnostic-row:focus-visible .diagnostic-label {
+      border-color: rgba(103, 232, 249, .7);
+    }
+    .cell-voltage-chart {
+      height: 11rem;
+    }
+    @media (min-width: 1024px) {
+      .cell-voltage-card {
+        flex: 0 0 auto !important;
+        justify-content: flex-start !important;
+      }
+      .cell-voltage-chart {
+        height: 8.5rem;
+      }
+    }
+    .diagnostic-value {
+      color: #f1f5ff;
+      font: 700 13px/1.15 'JetBrains Mono', monospace;
+      white-space: nowrap;
+      letter-spacing: -.45px;
+      text-shadow: 0 1px 8px rgba(148, 184, 255, 0.12);
+    }
+    .diagnostic-label {
+      color: #7185a8;
+      font: 700 8px/1.35 'JetBrains Mono', monospace;
+      letter-spacing: .35px;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+    }
+    .diagnostic-mode-icon {
+      display: inline-block;
+      margin-left: 5px;
+      color: #67e8f9;
+      opacity: .75;
+      font-size: 9px;
+      line-height: 1;
+    }
+    .diagnostic-bars {
+      justify-self: center;
+      align-self: center;
+      transform: translateX(-6px);
+    }
+    .diagnostic-bars > .diagnostic-bar-blink {
+      animation: diagnosticBarBlink 3.1s ease-in-out infinite;
+    }
+    @keyframes diagnosticBarBlink {
+      0%, 100% { opacity: .92; }
+      48% { opacity: .30; }
+      72% { opacity: .72; }
+    }
+    .diagnostic-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.09);
+      margin-top: 7px;
+      padding: 9px 5px 0;
+      color: #536b91;
+      font: 8px 'JetBrains Mono', monospace;
+      letter-spacing: .7px;
+    }
+    .diagnostic-stream-dot {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: #4fc8e8;
+      box-shadow: 0 0 7px rgba(79, 200, 232, .7);
+      vertical-align: 1px;
+    }
+    @keyframes diagnosticIndicator {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .48; }
+    }
+    @media (max-width: 420px) {
+      .diagnostic-panel { padding: 13px !important; }
+      .diagnostic-row {
+        grid-template-columns: minmax(82px, 94px) minmax(48px, 1fr) minmax(76px, 91px);
+        column-gap: 7px;
+        min-height: 32px;
+        padding: 4px 2px;
+      }
+      .diagnostic-value { font-size: 11px; }
+      .diagnostic-label { font-size: 7px; letter-spacing: .15px; }
+      .diagnostic-meta { gap: 8px; font-size: 7px; }
+      .diagnostic-heading h3 { font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .diagnostic-live-square { animation: none !important; }
+    }
+
+    /* =====================================================================
+       HEXAGON ALARM STATUS (CLEAN CARD - ONLY 2 HEX & GRADIENT TITLES)
+       ===================================================================== */
+    .charge-mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      justify-items: center;
+      gap: clamp(12px, 4vw, 28px);
+      max-width: 420px;
+      margin: 4px auto;
+    }
+
+    .alarm-hex-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .alarm-hex-title {
+      font: 800 10px/1.2 'JetBrains Mono', monospace;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      text-align: center;
+      white-space: nowrap;
+      color: transparent;
+      -webkit-background-clip: text;
+      background-clip: text;
+      transition: filter .25s ease;
+    }
+
+    .alarm-hex-title.blue {
+      background-image: linear-gradient(135deg, #4facfe 0%, #005be2 100%);
+    }
+
+    .alarm-hex-title.purple {
+      background-image: linear-gradient(135deg, #d536c6 0%, #4a00e0 100%);
+    }
+
+    .alarm-hex-item.is-alert .alarm-hex-title {
+      background-image: linear-gradient(135deg, #ff7b86 0%, #ff2d43 55%, #dc2626 100%);
+      filter: drop-shadow(0 0 6px rgba(255, 77, 90, 0.45));
+    }
+
+    .charge-mode-wrap {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      min-width: 0;
+      filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .20));
+      transition: filter .25s ease;
+    }
+
+    .charge-mode-wrap.is-alert {
+      filter: drop-shadow(0 0 10px rgba(255, 45, 65, .75)) drop-shadow(0 0 22px rgba(255, 45, 65, .40));
+      animation: hexRedGlow 1.5s ease-in-out infinite;
+    }
+
+    @keyframes hexRedGlow {
+      0%, 100% {
+        filter: drop-shadow(0 0 8px rgba(255, 45, 65, .65)) drop-shadow(0 0 18px rgba(255, 45, 65, .30));
+      }
+      50% {
+        filter: drop-shadow(0 0 14px rgba(255, 45, 65, .95)) drop-shadow(0 0 28px rgba(255, 45, 65, .55));
+      }
+    }
+
+    .charge-mode-hex {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 108px;
+      aspect-ratio: 132 / 146;
+      height: auto;
+      clip-path: polygon(
+        50% 0%, 100% 25%, 100% 75%,
+        50% 100%, 0% 75%, 0% 25%
+      );
+      transition: background .25s ease;
+    }
+
+    .charge-mode-hex.blue {
+      background: linear-gradient(135deg, #4facfe 0%, #005be2 100%);
+    }
+
+    .charge-mode-hex.purple {
+      background: linear-gradient(135deg, #d536c6 0%, #4a00e0 100%);
+    }
+
+    .charge-mode-hex.is-alert {
+      background: linear-gradient(135deg, #ff4d5a 0%, #dc2626 55%, #7f1d1d 100%);
+    }
+
+    .charge-mode-hex::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: #111724;
+      clip-path: polygon(
+        50% 0%, 100% 25%, 100% 75%,
+        50% 100%, 0% 75%, 0% 25%
+      );
+      transform: scale(.88);
+    }
+
+    .charge-mode-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-width: 0;
+      padding: 0 8px;
+      text-align: center;
+    }
+
+    .charge-mode-line {
+      width: 2px;
+      height: 8px;
+      flex: none;
+      border-radius: 2px;
+      background: #2a3446;
+      transition: background .25s ease;
+    }
+
+    .charge-mode-hex.is-alert .charge-mode-line {
+      background: rgba(255, 77, 90, 0.55);
+    }
+
+    .charge-mode-watt {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      width: 100%;
+      box-sizing: border-box;
+      padding-left: 0;
+      position: relative;
+      height: 1em;
+      min-height: 1em;
+      flex: 0 0 1em;
+      margin: 4px 0 3px;
+      font: 700 22px/1 'JetBrains Mono', monospace;
+      letter-spacing: -1.2px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .charge-mode-watt > span {
+      position: static;
+      transform: none;
+    }
+
+    .charge-mode-hex.blue .charge-mode-watt {
+      color: #4facfe;
+    }
+
+    .charge-mode-hex.purple .charge-mode-watt {
+      color: #d84f94;
+    }
+
+    .charge-mode-hex.is-alert .charge-mode-watt {
+      color: #ff4d5a;
+      text-shadow: 0 0 10px rgba(255, 77, 90, .55);
+    }
+
+    .charge-mode-status {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
+      min-height: 22px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      margin: 2px 0 3px;
+      color: #8a9ab6;
+      font: 700 7.5px/1.15 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: .35px;
+      text-align: center;
+      text-transform: uppercase;
+      overflow-wrap: normal;
+      word-break: normal;
+      transition: color .25s ease, text-shadow .25s ease;
+    }
+
+    .charge-mode-hex.is-alert .charge-mode-status {
+      color: #ff4d5a;
+      text-shadow: 0 0 8px rgba(255, 77, 90, .45);
+    }
+
+    @media (max-width: 380px) {
+      .charge-mode-grid { gap: 10px; }
+      .charge-mode-hex { max-width: 90px; }
+      .charge-mode-content { padding: 0 4px; }
+      .charge-mode-watt {
+        font-size: 18px;
+        letter-spacing: -.7px;
+      }
+      .charge-mode-status {
+        height: 18px;
+        min-height: 18px;
+        font-size: 6.2px;
+        letter-spacing: .15px;
+      }
+      .charge-mode-line { height: 6px; }
+      .alarm-hex-title { font-size: 8.5px; letter-spacing: .5px; }
+    }
+
+    @media (min-width: 381px) and (max-width: 520px) {
+      .charge-mode-grid { gap: 14px; }
+      .charge-mode-hex { max-width: 98px; }
+      .charge-mode-content { padding: 0 6px; }
+      .charge-mode-watt {
+        font-size: 20px;
+      }
+      .charge-mode-status {
+        height: 20px;
+        min-height: 20px;
+        font-size: 6.8px;
+        letter-spacing: .2px;
+      }
+      .charge-mode-line { height: 7px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .charge-mode-wrap.is-alert { animation: none !important; }
+    }
+
+    /* MOSFET STATUS CARDS */
+    .fet-card,
+    .fet-card:focus,
+    .fet-card:focus-visible,
+    .fet-card:active {
+      border: none;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .xchg-row,
+    .xchg-row *,
+    .allow-toggle,
+    .allow-toggle:hover,
+    .allow-toggle:active,
+    .allow-toggle:focus,
+    .allow-toggle:focus-visible,
+    .allow-toggle.is-not-allowed,
+    .allow-toggle.is-not-allowed:hover,
+    .allow-toggle.is-not-allowed:focus {
+      text-decoration: none !important;
+      text-decoration-line: none !important;
+      border: none !important;
+      border-bottom: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .allow-toggle {
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      cursor: default;
+      pointer-events: none;
+      color: #ffffff;
+      transition: color 0.2s ease;
+    }
+
+    .allow-toggle.is-not-allowed {
+      color: #ff4d5a;
+    }
+
+    .fet-card {
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      isolation: isolate;
+      background-clip: padding-box;
+      border: none;
+      outline: none;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      cursor: default;
+      transition: background 0.28s ease, box-shadow 0.28s ease;
+    }
+
+    .fet-card-charge {
+      background: linear-gradient(135deg, #b46bff 0%, #8b46f7 48%, #4c1d95 100%);
+    }
+
+    .fet-card-charge.fet-card-cutoff {
+      background: linear-gradient(135deg, #3b2259 0%, #27173e 50%, #150c24 100%);
+    }
+
+    .fet-card-discharge {
+      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 48%, #172554 100%);
+    }
+
+    .fet-card-discharge.fet-card-cutoff {
+      background: linear-gradient(135deg, #173654 0%, #11243e 50%, #0a1426 100%);
+    }
+
+    .card-deco {
+      position: absolute;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity 0.3s ease;
+    }
+
+    .left-ring-inner {
+      width: 64px;
+      height: 64px;
+      left: 0;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    .fet-card-cutoff .left-glow-layer {
+      opacity: 0.32;
+    }
+
+    .right-bubble {
+      width: 124px;
+      height: 124px;
+      background: radial-gradient(
+        circle at 35% 32%,
+        rgba(255, 255, 255, 0.17) 0%,
+        rgba(255, 255, 255, 0.08) 58%,
+        rgba(255, 255, 255, 0.02) 100%
+      );
+    }
+
+    .right-bubble-1 {
+      top: -26px;
+      right: -22px;
+    }
+
+    .right-bubble-2 {
+      bottom: -44px;
+      right: 18px;
+    }
+
+    .fet-card-cutoff .right-bubble {
+      opacity: 0.42;
+    }
+
+    @keyframes ledWaterRipple {
+      0% {
+        transform: scale(1);
+        opacity: 0.68;
+      }
+      100% {
+        transform: scale(2.85);
+        opacity: 0;
+      }
+    }
+
+    .led-indicator {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .led-ripple {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      pointer-events: none;
+      animation: ledWaterRipple 2.4s ease-out infinite;
+      will-change: transform, opacity;
+    }
+
+    .led-dot {
+      position: relative;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      transition: background 0.28s ease, box-shadow 0.28s ease, opacity 0.28s ease;
+    }
+
+    .led-charge .led-ripple {
+      border: 1.25px solid rgba(233, 213, 255, 0.72);
+    }
+
+    .led-charge .led-dot {
+      background: radial-gradient(
+        circle at 34% 30%,
+        #ffffff 0%,
+        #e9d5ff 45%,
+        #c084fc 100%
+      );
+      box-shadow:
+        0 0 8px rgba(233, 213, 255, 0.85),
+        0 0 14px rgba(192, 132, 252, 0.5);
+    }
+
+    .led-discharge .led-ripple {
+      border: 1.25px solid rgba(186, 230, 253, 0.72);
+    }
+
+    .led-discharge .led-dot {
+      background: radial-gradient(
+        circle at 34% 30%,
+        #ffffff 0%,
+        #bae6fd 45%,
+        #38bdf8 100%
+      );
+      box-shadow:
+        0 0 8px rgba(186, 230, 253, 0.85),
+        0 0 14px rgba(56, 189, 248, 0.5);
+    }
+
+    .fet-card-cutoff .led-ripple {
+      animation: none;
+      opacity: 0;
+    }
+
+    .fet-card-charge.fet-card-cutoff .led-dot {
+      background: radial-gradient(
+        circle at 35% 30%,
+        rgba(192, 132, 252, 0.45) 0%,
+        rgba(76, 29, 149, 0.7) 100%
+      );
+      box-shadow: none;
+    }
+
+    .fet-card-discharge.fet-card-cutoff .led-dot {
+      background: radial-gradient(
+        circle at 35% 30%,
+        rgba(125, 211, 252, 0.42) 0%,
+        rgba(23, 37, 84, 0.75) 100%
+      );
+      box-shadow: none;
+    }
+
+    @keyframes fetCardNudge {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    .animate-nudge { animation: fetCardNudge 0.32s ease-in-out; }
+
+    .fet-pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .fet-pair-grid .fet-card { min-width: 0; min-height: 138px; padding: 12px 10px; }
+    .fet-pair-grid .fet-card h2 { font-size: clamp(10px, 2.7vw, 13px); }
+    .fet-pair-grid .fet-card .led-indicator { width: 19px; height: 19px; }
+    .fet-pair-grid .fet-card .led-dot,
+    .fet-pair-grid .fet-card .led-ripple { width: 8px; height: 8px; }
+    #chgStateLabel, #dhgStateLabel { font-size: clamp(21px, 5.8vw, 27px); }
+    #cardCharge .xchg-row, #cardDischarge .xchg-row { font-size: clamp(8px, 2.35vw, 10px); gap: 3px; }
+
+    @media (max-width: 360px) {
+      .fet-pair-grid { gap: 8px; }
+      .fet-pair-grid .fet-card { min-height: 132px; padding: 10px 8px; }
+      .fet-pair-grid .fet-card h2 { font-size: 9px; }
+      #chgStateLabel, #dhgStateLabel { font-size: 20px; }
+      #cardCharge .xchg-row, #cardDischarge .xchg-row { font-size: 8px; }
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 antialiased selection:bg-neonPink selection:text-white max-w-7xl mx-auto">
+
+<main class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- MOSFET Status -->
+    <section class="lg:col-span-12" aria-label="MOSFET status">
+      <div class="grid grid-cols-2 gap-3 fet-pair-grid">
+      <section
+        id="cardCharge"
+        aria-label="Charge FET monitoring status"
+        class="fet-card fet-card-charge w-full min-h-[138px] px-3 py-3 cursor-default flex flex-col justify-between"
+      >
+        <span class="card-deco left-glow-layer left-ring-inner" aria-hidden="true"></span>
+        <span class="card-deco right-bubble right-bubble-1" aria-hidden="true"></span>
+        <span class="card-deco right-bubble right-bubble-2" aria-hidden="true"></span>
+
+        <div class="relative z-[2] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M13.25 2L4.75 13.5H11.15L10.25 22L19.25 10.5H12.85L13.25 2Z" />
+              </svg>
+            </span>
+            <h2 class="font-display text-[11px] sm:text-[13px] font-bold tracking-tight text-white truncate">
+              Charge FET
+            </h2>
+          </div>
+          <div class="led-indicator led-charge" aria-hidden="true">
+            <span class="led-ripple"></span>
+            <span class="led-dot"></span>
+          </div>
+        </div>
+
+        <div class="relative z-[2] my-2.5">
+          <span id="chgStateLabel" class="font-display text-[23px] sm:text-[27px] font-extrabold tracking-tight text-white leading-none transition-colors duration-200">
+            ACTIVE
+          </span>
+        </div>
+
+        <div class="relative z-[2] flex items-center justify-between gap-2">
+          <div class="xchg-row inline-flex items-baseline gap-1 text-[9px] sm:text-[11px]">
+            <span class="font-medium text-white/75 tracking-wide">XCHG:</span>
+            <span id="btnChargeAllow" class="allow-toggle font-semibold" aria-label="XCHG permission">Allowed</span>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="cardDischarge"
+        aria-label="Discharge FET monitoring status"
+        class="fet-card fet-card-discharge w-full min-h-[138px] px-3 py-3 cursor-default flex flex-col justify-between"
+      >
+        <span class="card-deco left-glow-layer left-ring-inner" aria-hidden="true"></span>
+        <span class="card-deco right-bubble right-bubble-1" aria-hidden="true"></span>
+        <span class="card-deco right-bubble right-bubble-2" aria-hidden="true"></span>
+
+        <div class="relative z-[2] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13 3L5.5 13H11L10 21L18.5 11H13V3Z" />
+                <path d="M17 17L21 21" />
+                <path d="M21 17V21H17" />
+              </svg>
+            </span>
+            <h2 class="font-display text-[11px] sm:text-[13px] font-bold tracking-tight text-white truncate">
+              Discharge FET
+            </h2>
+          </div>
+          <div class="led-indicator led-discharge" aria-hidden="true">
+            <span class="led-ripple"></span>
+            <span class="led-dot"></span>
+          </div>
+        </div>
+
+        <div class="relative z-[2] my-2.5">
+          <span id="dhgStateLabel" class="font-display text-[23px] sm:text-[27px] font-extrabold tracking-tight text-white leading-none transition-colors duration-200">
+            ACTIVE
+          </span>
+        </div>
+
+        <div class="relative z-[2] flex items-center justify-between gap-2">
+          <div class="xchg-row inline-flex items-baseline gap-1 text-[9px] sm:text-[11px]">
+            <span class="font-medium text-white/75 tracking-wide">XDHG:</span>
+            <span id="btnDischargeAllow" class="allow-toggle font-semibold" aria-label="XDHG permission">Allowed</span>
+          </div>
+        </div>
+      </section>
+      </div>
+    </section>
+
+<!-- BARIS 1 KIRI -->
+<section class="lg:col-span-4 card-neon rounded-2xl p-4 flex flex-col justify-between shadow-xl relative overflow-hidden">
+<div class="flex justify-between items-start mb-1">
+<div>
+<span class="text-[11px] font-mono tracking-wider uppercase text-purple-400 flex items-center gap-1.5 font-semibold">
+<span class="w-2 h-2 rounded-full bg-neonPink"></span> State of Charge
+          </span>
+<div class="flex items-baseline gap-2 mt-1">
+<h2 class="text-3xl font-extrabold font-mono text-white tracking-tight" id="socValueDisplay">88%</h2>
+<span class="text-xs font-mono text-emerald-400 flex items-center" id="socDelta">▲ +0.4%/m</span>
+</div>
+</div>
+<div class="text-right">
+<span class="text-[10px] text-slate-400 block font-mono">BATTERY CURVE</span>
+<div class="mt-1">
+  <span class="text-[9px] font-bold tracking-wider uppercase block" id="socTimeLabel">TIME TO EMPTY</span>
+  <span class="text-sm sm:text-base font-extrabold font-mono text-white tracking-tight" id="socTimeEstimate">4h 47m</span>
+</div>
+</div>
+</div>
+<div class="h-44 w-full relative mt-1">
+<canvas id="chartSocCurve"></canvas>
+</div>
+<div class="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-400 pt-2 border-t border-white/5 mt-1">
+<span>Mode: <b class="font-bold text-emerald-300" id="socModeState">Discharge</b></span>
+<span>Min: <b class="text-slate-300" id="socMin">64%</b></span>
+<span>Max: <b class="text-slate-300" id="socMax">98%</b></span>
+<span>Error: <b class="text-amber-300" id="socMaxError">--</b></span>
+</div>
+</section>
+<!-- BARIS 1 KANAN -->
+<section class="lg:col-span-8 gauge-banner rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col justify-between border border-pink-500/20">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-2">
+<svg class="inline-block w-[1em] h-[1em] text-pink-300 shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M24,184V161.13C24,103.65,70.15,56.2,127.63,56A104,104,0,0,1,232,160v24a8,8,0,0,1-8,8H32A8,8,0,0,1,24,184Z"/>
+  <line x1="128" y1="56" x2="128" y2="88"/>
+  <line x1="104" y1="192" x2="168" y2="104"/>
+  <line x1="38" y1="108" x2="62" y2="122"/>
+  <line x1="218" y1="108" x2="194" y2="122"/>
+</svg>
+<span class="text-xs font-bold tracking-wider text-white uppercase drop-shadow">Performance</span>
+</div>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 py-2 my-auto">
+<div class="flex flex-col items-center">
+<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform hover:scale-105 transition-all">
+<svg class="w-full h-full" viewbox="0 0 36 36">
+<defs>
+  <linearGradient id="gauge1Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#06b6d4" stop-opacity="1"/>
+    <stop offset="55%" stop-color="#06b6d4" stop-opacity="0.62"/>
+    <stop offset="100%" stop-color="#a5f3fc" stop-opacity="0.12"/>
+  </linearGradient>
+</defs>
+<path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+<path class="text-cyan-500 transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" id="gauge1Circle" stroke="url(#gauge1Gradient)" stroke-dasharray="72, 100" stroke-linecap="round" stroke-width="3.8"></path>
+</svg>
+<div class="absolute inset-0 flex items-center justify-center text-center">
+<span class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge1Val">16240</span>
+</div>
+</div>
+<span class="mt-2.5 text-xs sm:text-sm font-extrabold tracking-wider text-white uppercase drop-shadow">VOLTAGE</span>
+<span class="text-[9px] font-mono text-pink-200/80" id="gauge1Unit">mV</span>
+</div>
+<button
+  type="button"
+  id="currentGaugeToggle"
+  class="group flex flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center text-white cursor-pointer select-none transition-transform duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-200 focus-visible:ring-offset-4 focus-visible:ring-offset-transparent"
+  aria-pressed="false"
+  aria-label="CURRENT. Klik untuk menampilkan Average Current."
+  title="Ketuk untuk berganti antara Current dan Average Current"
+>
+  <span class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform transition-all duration-200 group-hover:scale-105">
+    <svg class="w-full h-full" viewbox="0 0 36 36" aria-hidden="true">
+      <defs>
+        <linearGradient id="gauge2Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#a855f7" stop-opacity="1"/>
+          <stop offset="55%" stop-color="#a855f7" stop-opacity="0.62"/>
+          <stop offset="100%" stop-color="#e9d5ff" stop-opacity="0.12"/>
+        </linearGradient>
+      </defs>
+      <path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+      <path id="gauge2Circle" class="transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge2Gradient)" stroke-dasharray="47.3, 100" stroke-linecap="round" stroke-width="3.8"></path>
+    </svg>
+    <span class="absolute inset-0 flex items-center justify-center text-center">
+      <span class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge2Val">1420</span>
+    </span>
+  </span>
+  <span class="mt-2.5 text-[10px] sm:text-xs font-extrabold tracking-wider text-white uppercase drop-shadow whitespace-nowrap" id="gauge2Label">CURRENT</span>
+  <span class="text-[9px] font-mono text-pink-200/80" id="gauge2Unit">mA</span>
+</button>
+<div class="flex flex-col items-center">
+<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform hover:scale-105 transition-all">
+<svg class="w-full h-full" viewbox="0 0 36 36">
+<defs>
+  <linearGradient id="gauge3Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#06b6d4" stop-opacity="1"/>
+    <stop offset="55%" stop-color="#06b6d4" stop-opacity="0.62"/>
+    <stop offset="100%" stop-color="#a5f3fc" stop-opacity="0.12"/>
+  </linearGradient>
+</defs>
+<path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+<path id="gauge3Circle" class="text-cyan-500 transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge3Gradient)" stroke-dasharray="23, 100" stroke-linecap="round" stroke-width="3.8"></path>
+</svg>
+<div class="absolute inset-0 flex items-center justify-center text-center">
+<span class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge3Val">23</span>
+</div>
+</div>
+<span class="mt-2.5 text-xs sm:text-sm font-extrabold tracking-wider text-white uppercase drop-shadow">WATT</span>
+<span class="text-[9px] font-mono text-pink-200/80" id="gauge3Unit">W</span>
+</div>
+<div class="flex flex-col items-center">
+<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform hover:scale-105 transition-all">
+<svg class="w-full h-full" viewbox="0 0 36 36">
+<defs>
+  <linearGradient id="gauge4Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#ec4899" stop-opacity="1"/>
+    <stop offset="55%" stop-color="#ec4899" stop-opacity="0.62"/>
+    <stop offset="100%" stop-color="#fbcfe8" stop-opacity="0.12"/>
+  </linearGradient>
+</defs>
+<path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+<path id="gauge4Circle" class="text-pink-500 transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge4Gradient)" stroke-dasharray="23, 100" stroke-linecap="round" stroke-width="3.8"></path>
+</svg>
+<div class="absolute inset-0 flex items-center justify-center text-center">
+<span class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge4Val">23</span>
+</div>
+</div>
+<span class="mt-2.5 text-xs sm:text-sm font-extrabold tracking-wider text-white uppercase drop-shadow">DUTY CYCLE</span>
+<span class="text-[9px] font-mono text-pink-200/80">Percent</span>
+</div>
+</div>
+</section>
+<!-- BARIS 2 -->
+<div class="lg:col-span-12 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+<section class="lg:col-span-6 card-neon rounded-2xl p-4 shadow-xl relative overflow-hidden flex flex-col">
+<div class="lifecycle-section-heading flex items-center gap-2 pb-2 mb-3 border-b border-white/10">
+<svg class="inline-block w-[1em] h-[1em] text-purple-400 shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="128" cy="140" r="88"/>
+  <line x1="128" y1="140" x2="168" y2="100"/>
+  <line x1="104" y1="16" x2="152" y2="16"/>
+</svg>
+<span class="lifecycle-section-title">PREDICTION · LIFECYCLE &amp; DURATION</span>
+</div>
+<div class="lifecycle-subcard-grid">
+  <div class="lifecycle-metric-card lifecycle-card-capacity">
+    <div class="remain-capacity-wrap">
+      <div class="remain-capacity-info">
+        <span class="remain-capacity-label">REMAIN / FCC</span>
+        <span class="remain-capacity-value" id="remainCapacityText">4.400 / 5.000 mAh</span>
+      </div>
+      <div class="remain-capacity-tickbar" id="remainCapacityTickBar" role="meter" aria-label="Remaining capacity compared with full charge capacity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="88"></div>
+    </div>
+  </div>
+
+  <div class="lifecycle-metric-card lifecycle-card-temperature">
+    <span class="lifecycle-metric-label">PACK TEMPERATURE</span>
+    <div class="temp-reading-row">
+      <span class="temp-reading-value font-extrabold font-mono tracking-tight" id="tempCelsiusVal">29.3 °C</span>
+      <div class="temp-thermometer" role="img" aria-label="Temperature level indicator">
+        <div class="temp-thermo-tube">
+          <div class="temp-thermo-fill" id="tempThermoFill"></div>
+        </div>
+        <div class="temp-thermo-bulb"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lifecycle-metric-card lifecycle-card-health">
+    <div class="remain-capacity-wrap">
+      <div class="remain-capacity-info">
+        <span class="remain-capacity-label">STATE OF HEALTH</span>
+        <span class="remain-capacity-value" id="sohText">86%</span>
+      </div>
+      <div class="remain-capacity-tickbar" id="sohTickBar" role="meter" aria-label="State of health percentage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="86"></div>
+    </div>
+  </div>
+
+  <div class="lifecycle-metric-card lifecycle-card-cycles">
+    <span class="lifecycle-metric-label">CYCLE COUNT</span>
+    <div class="cycle-count-reading">
+      <span id="lifecycleCycleCountVal">738</span>
+      <span class="cycle-count-buffer-icon" role="img" aria-label="Cycle count telemetry buffer indicator">⟳</span>
+    </div>
+  </div>
+</div>
+<div class="flex-none flex items-center justify-center">
+<div class="lifecycle-circle-beat" id="lifecycleCircleBeat" role="img" aria-label="Charging power: 12 watt, Q.C 3.0">
+  <svg class="lifecycle-circle-svg" viewBox="0 0 500 500" id="lifecycleCircleSvg" aria-hidden="true">
+    <defs>
+      <linearGradient id="lifecycleCircleRingGradient" x1="75%" y1="10%" x2="25%" y2="90%">
+        <stop offset="0%" stop-color="#87e5ff" />
+        <stop offset="45%" stop-color="#3388eb" />
+        <stop offset="100%" stop-color="#193fa6" />
+      </linearGradient>
+      <radialGradient id="lifecycleCircleBarGradient" gradientUnits="userSpaceOnUse" cx="250" cy="250" r="215">
+        <stop offset="45%" stop-color="#1a3ea3" />
+        <stop offset="72%" stop-color="#3289eb" />
+        <stop offset="100%" stop-color="#8be7ff" />
+      </radialGradient>
+      <filter id="lifecycleCircleBlueGlow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="5" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+    <g id="lifecycleCircleInnerTicks"></g>
+    <g id="lifecycleCircleOuterBars"></g>
+    <circle cx="250" cy="250" r="96" fill="none" stroke="url(#lifecycleCircleRingGradient)" stroke-width="6.5" filter="url(#lifecycleCircleBlueGlow)" />
+  </svg>
+  <div class="lifecycle-circle-center">
+    <div class="lifecycle-circle-reading">
+      <span id="lifecycleCircleWatt">12</span>
+    </div>
+    <div class="lifecycle-circle-protocol" id="lifecycleCircleProtocol">Q.C 3.0</div>
+  </div>
+</div>
+</div>
+</section>
+<div class="lg:col-span-6 flex flex-col gap-4">
+<!-- RECOMMENDED CHARGING CARD -->
+<section class="card-neon rounded-2xl p-4 shadow-xl">
+  <div class="flex items-center justify-between pb-2 mb-3 border-b border-white/10">
+    <div class="flex items-center gap-2">
+      <svg class="inline-block w-[1em] h-[1em] text-purple-400 shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="16" y="64" width="200" height="128" rx="16"/>
+        <line x1="244" y1="96" x2="244" y2="160"/>
+        <polyline points="116 168 132 128 100 128 116 88"/>
+      </svg>
+      <span class="text-xs font-bold text-slate-200 uppercase tracking-wider">Recommended Charging</span>
+    </div>
+  </div>
+
+  <div class="charging-card-content">
+    <div class="charging-chart-container">
+      <svg class="charging-svg-chart" viewBox="0 0 140 140" aria-label="Perbandingan rekomendasi charging terhadap batas hardware">
+        <circle class="charging-circle-bg" cx="70" cy="70" r="60"></circle>
+        <circle class="charging-circle-fg charging-ring-outer" id="power-ring" cx="70" cy="70" r="60"></circle>
+
+        <circle class="charging-circle-bg" cx="70" cy="70" r="48"></circle>
+        <circle class="charging-circle-fg charging-ring-middle" id="current-ring" cx="70" cy="70" r="48"></circle>
+
+        <circle class="charging-circle-bg" cx="70" cy="70" r="36"></circle>
+        <circle class="charging-circle-fg charging-ring-inner" id="voltage-ring" cx="70" cy="70" r="36"></circle>
+      </svg>
+    </div>
+
+    <div class="charging-data-container">
+      <div class="charging-section">
+        <div class="charging-data-item">
+          <div class="charging-data-header">
+            <span class="charging-data-title">VOLTAGE</span>
+            <span class="charging-data-value" id="recVoltage">8.4V</span>
+          </div>
+          <div class="charging-indicator charging-color-magenta"></div>
+        </div>
+        <div class="charging-data-item">
+          <div class="charging-data-header">
+            <span class="charging-data-title">CURRENT LIMIT</span>
+            <span class="charging-data-value" id="recCurrent">5.0A</span>
+          </div>
+          <div class="charging-indicator charging-color-coral"></div>
+        </div>
+        <div class="charging-data-item">
+          <div class="charging-data-header">
+            <span class="charging-data-title">POWER</span>
+            <span class="charging-data-value" id="recPower">42W</span>
+          </div>
+          <div class="charging-indicator charging-color-purple"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MULTI-LINE CHART -->
+<section class="card-neon rounded-2xl p-4 shadow-xl flex-1 flex flex-col justify-between cell-voltage-card">
+<div>
+<div class="flex justify-between items-start mb-2">
+<div>
+<span class="text-xs font-bold text-slate-200 uppercase tracking-wide block">INDIVIDUAL CELL VOLTAGE</span>
+<span class="text-[10px] font-mono text-slate-400">Cell 1 Voltage vs Cell 2 Voltage</span>
+</div>
+<span class="px-2 py-0.5 rounded bg-blue-500/20 border border-blue-500/30 text-blue-300 text-[10px] font-mono">
+              mV TIME-SERIES
+            </span>
+</div>
+<div class="flex items-center gap-4 text-xs font-mono mb-2">
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-1 rounded bg-purple-500"></span>
+<span class="text-purple-300">Cell 1: <b class="text-white" id="cell1Val">4062 mV</b></span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-1 rounded bg-cyan-400"></span>
+<span class="text-cyan-300">Cell 2: <b class="text-white" id="cell2Val">4058 mV</b></span>
+</div>
+</div>
+</div>
+<div class="cell-voltage-chart w-full relative">
+<canvas id="chartCellVoltages"></canvas>
+</div>
+<div class="flex justify-between items-center text-[10px] font-mono text-slate-400 pt-2 border-t border-white/5 mt-2">
+<span>Delta Balance: <b class="text-slate-400" id="cellDelta">4 mV</b></span>
+</div>
+</section>
+
+<!-- CELL BALANCING CARD -->
+<section class="balancing-card rounded-2xl p-4 shadow-xl">
+  <div class="balancing-header">
+    <div class="flex items-center gap-2 min-w-0">
+      <svg class="inline-block w-[1em] h-[1em] text-purple-400 text-sm shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="128" y1="40" x2="128" y2="216"/>
+        <line x1="104" y1="216" x2="152" y2="216"/>
+        <line x1="56" y1="88" x2="200" y2="56"/>
+        <path d="M24,168c0,17.67,20,24,32,24s32-6.33,32-24L56,88Z"/>
+        <path d="M168,136c0,17.67,20,24,32,24s32-6.33,32-24L200,56Z"/>
+      </svg>
+      <span class="balancing-title">Cell Balancing</span>
+    </div>
+    <span class="balancing-status cell1-active" id="balanceStatusBadge">BALANCING: CELL 1</span>
+  </div>
+
+  <div class="balancing-labels">
+    <span class="balancing-cell-label cell1 active" id="cell1BalancingLabel">Cell 1: 100.0 mAh</span>
+    <span class="balancing-cell-label cell2" id="cell2BalancingLabel">Cell 2: 20.0 mAh</span>
+  </div>
+
+  <div class="balancing-bar-track" id="cellBalancingBarTrack" role="img" aria-label="Cell 1 membuang 100 mAh dan Cell 2 membuang 20 mAh">
+    <span class="balancing-bar cell1 active" id="bar-cell1" style="width:83.3333%"></span>
+    <span class="balancing-bar cell2" id="bar-cell2" style="width:16.6667%"></span>
+  </div>
+
+  <div class="balancing-footnote">
+    <span>RELATIVE mAh REMOVED</span>
+    <span>COULOMB COUNTER</span>
+  </div>
+</section>
+</div>
+</div>
+
+<!-- BARIS 3A: CLEAN HEXAGON STATUS CARD -->
+<section id="alarmPanel" class="lg:col-span-12 card-neon rounded-2xl p-5 shadow-xl" aria-label="Safety Status and Permanent Failure">
+  <div class="charge-mode-grid" aria-label="Safety and permanent failure status">
+    <!-- Hexagon 1 (Blue): Safety Status (SS) -->
+    <div class="alarm-hex-item" id="alarmItemSS">
+      <span class="alarm-hex-title blue">Safety Status</span>
+      <div class="charge-mode-wrap" id="alarmWrapSS">
+        <div class="charge-mode-hex blue" id="safetyStatusHex" role="img" aria-label="Safety Status: 100, Stable">
+          <div class="charge-mode-content">
+            <span class="charge-mode-line" aria-hidden="true"></span>
+            <div class="charge-mode-watt">
+              <span id="safetyStatusScore">100</span>
+            </div>
+            <p class="charge-mode-status" id="safetyStatusText">STABLE</p>
+            <span class="charge-mode-line" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hexagon 2 (Purple): Permanent Failure (PF) -->
+    <div class="alarm-hex-item" id="alarmItemPF">
+      <span class="alarm-hex-title purple">Permanent Failure</span>
+      <div class="charge-mode-wrap" id="alarmWrapPF">
+        <div class="charge-mode-hex purple" id="pfStatusHex" role="img" aria-label="Permanent Failure: 100, Safe">
+          <div class="charge-mode-content">
+            <span class="charge-mode-line" aria-hidden="true"></span>
+            <div class="charge-mode-watt">
+              <span id="pfStatusScore">100</span>
+            </div>
+            <p class="charge-mode-status" id="pfStatusText">SAFE</p>
+            <span class="charge-mode-line" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BARIS 3B: DIAGNOSTIC STATUS (7 PARAMETER) -->
+<section id="diagnosticPanel" class="lg:col-span-12 diagnostic-panel rounded-2xl p-4 shadow-xl">
+  <div class="diagnostic-header">
+    <div class="diagnostic-heading">
+      <span class="diagnostic-live-square" aria-hidden="true"></span>
+      <div>
+        <h3>BQ4050 DIAGNOSTIC STATUS</h3>
+        <p>LIVE TELEMETRY · LIFETIME &amp; EXTREMES MONITOR</p>
+      </div>
+    </div>
+    <div class="diagnostic-meta">
+      <span>COMM <b class="ok">SMBus 100 kHz OK</b></span>
+      <span>•</span>
+      <span>1,000 ms</span>
+    </div>
+  </div>
+  <div class="diagnostic-list" id="diagnosticList">
+    <div class="diagnostic-row" role="button" tabindex="0" aria-pressed="false">
+      <div class="diagnostic-value" id="tblMaxChgMa">2,450 mA</div>
+      <div class="diagnostic-bars flex items-end gap-0.5 h-8" aria-hidden="true"><span class="w-1 h-[9px]" style="background:rgba(77, 101, 221, .48);opacity:.9"></span><span class="w-1 h-[13px]" style="background:rgba(87, 105, 235, .58);opacity:.9"></span><span class="w-1 h-[18px]" style="background:rgba(104, 102, 239, .68);opacity:.9"></span><span class="w-1 h-[23px]" style="background:rgba(126, 91, 235, .78);opacity:.9"></span><span class="w-1 h-[16px]" style="background:rgba(148, 87, 230, .88);opacity:.9"></span><span class="w-1 h-[27px] diagnostic-bar-blink" style="background:rgba(143, 88, 233, .90);opacity:.9;animation-delay:0s"></span><span class="w-1 h-[21px]" style="background:rgba(124, 94, 237, .82);opacity:.9"></span><span class="w-1 h-[17px]" style="background:rgba(101, 105, 237, .72);opacity:.9"></span><span class="w-1 h-[12px]" style="background:rgba(84, 108, 229, .62);opacity:.9"></span><span class="w-1 h-[8px]" style="background:rgba(73, 99, 211, .50);opacity:.9"></span></div>
+      <div class="diagnostic-label">MAX CHG mA</div>
+    </div>
+    <div class="diagnostic-row" role="button" tabindex="0" aria-pressed="false">
+      <div class="diagnostic-value" id="tblMaxDhgMa">-2,680 mA</div>
+      <div class="diagnostic-bars flex items-end gap-0.5 h-8" aria-hidden="true"><span class="w-1 h-[24px]" style="background:rgba(77, 101, 221, .48);opacity:.9"></span><span class="w-1 h-[18px]" style="background:rgba(87, 105, 235, .58);opacity:.9"></span><span class="w-1 h-[12px]" style="background:rgba(104, 102, 239, .68);opacity:.9"></span><span class="w-1 h-[20px]" style="background:rgba(126, 91, 235, .78);opacity:.9"></span><span class="w-1 h-[27px] diagnostic-bar-blink" style="background:rgba(148, 87, 230, .88);opacity:.9;animation-delay:.25s"></span><span class="w-1 h-[21px]" style="background:rgba(143, 88, 233, .90);opacity:.9"></span><span class="w-1 h-[14px]" style="background:rgba(124, 94, 237, .82);opacity:.9"></span><span class="w-1 h-[19px]" style="background:rgba(101, 105, 237, .72);opacity:.9"></span><span class="w-1 h-[16px]" style="background:rgba(84, 108, 229, .62);opacity:.9"></span><span class="w-1 h-[10px]" style="background:rgba(73, 99, 211, .50);opacity:.9"></span></div>
+      <div class="diagnostic-label">MAX DHG mA</div>
+    </div>
+    <div class="diagnostic-row" role="button" tabindex="0" aria-pressed="false">
+      <div class="diagnostic-value" id="tblMaxTempCell">31.8 °C</div>
+      <div class="diagnostic-bars flex items-end gap-0.5 h-8" aria-hidden="true"><span class="w-1 h-[10px]" style="background:rgba(77, 101, 221, .48);opacity:.9"></span><span class="w-1 h-[15px]" style="background:rgba(87, 105, 235, .58);opacity:.9"></span><span class="w-1 h-[21px]" style="background:rgba(104, 102, 239, .68);opacity:.9"></span><span class="w-1 h-[26px]" style="background:rgba(126, 91, 235, .78);opacity:.9"></span><span class="w-1 h-[18px]" style="background:rgba(148, 87, 230, .88);opacity:.9"></span><span class="w-1 h-[13px]" style="background:rgba(143, 88, 233, .90);opacity:.9"></span><span class="w-1 h-[24px] diagnostic-bar-blink" style="background:rgba(124, 94, 237, .82);opacity:.9;animation-delay:.5s"></span><span class="w-1 h-[19px]" style="background:rgba(101, 105, 237, .72);opacity:.9"></span><span class="w-1 h-[14px]" style="background:rgba(84, 108, 229, .62);opacity:.9"></span><span class="w-1 h-[9px]" style="background:rgba(73, 99, 211, .50);opacity:.9"></span></div>
+      <div class="diagnostic-label">MAX TEMP CELL</div>
+    </div>
+    <div class="diagnostic-row" role="button" tabindex="0" aria-pressed="false">
+      <div class="diagnostic-value" id="tblMinTempCell">24.6 °C</div>
+      <div class="diagnostic-bars flex items-end gap-0.5 h-8" aria-hidden="true"><span class="w-1 h-[14px]" style="background:rgba(77, 101, 221, .48);opacity:.9"></span><span class="w-1 h-[20px]" style="background:rgba(87, 105, 235, .58);opacity:.9"></span><span class="w-1 h-[26px]" style="background:rgba(104, 102, 239, .68);opacity:.9"></span><span class="w-1 h-[18px] diagnostic-bar-blink" style="background:rgba(126, 91, 235, .78);opacity:.9;animation-delay:.75s"></span><span class="w-1 h-[11px]" style="background:rgba(148, 87, 230, .88);opacity:.9"></span><span class="w-1 h-[16px]" style="background:rgba(143, 88, 233, .90);opacity:.9"></span><span class="w-1 h-[23px]" style="background:rgba(124, 94, 237, .82);opacity:.9"></span><span class="w-1 h-[15px]" style="background:rgba(101, 105, 237, .72);opacity:.9"></span><span class="w-1 h-[20px]" style="background:rgba(84, 108, 229, .62);opacity:.9"></span><span class="w-1 h-[12px]" style="background:rgba(73, 99, 211, .50);opacity:.9"></span></div>
+      <div class="diagnostic-label">MIN TEMP CELL</div>
+    </div>
+    <div class="diagnostic-row" role="button" tabindex="0" aria-pressed="false" data-toggle-cell="1" title="Klik untuk berganti antara Cell 1 Max dan Cell 1 Min">
+      <div class="diagnostic-value" id="tblCell1">4,185 mV</div>
+      <div class="diagnostic-bars flex items-end gap-0.5 h-8" aria-hidden="true"><span class="w-1 h-[11px]" style="background:rgba(77, 101, 221, .48);opacity:.9"></span><span class="w-1 h-[16px]" style="background:rgba(87, 105, 235, .58);opacity:.9"></span><span class="w-1 h-[22px]" style="background:rgba(104, 102, 239, .68);opacity:.9"></span><span class="w-1 h-[27px]" style="background:rgba(126, 91, 235, .78);opacity:.9"></span><span class="w-1 h-[19px]" style="background:rgba(148, 87, 230, .88);opacity:.9"></span><span class="w-1 h-[13px] diagnostic-bar-blink" style="background:rgba(143, 88, 233, .90);opacity:.9;animation-delay:1s"></span><span class="w-1 h-[23px]" style="background:rgba(124, 94, 237, .82);opacity:.9"></span><span class="w-1 h-[18px]" style="background:rgba(101, 105, 237, .72);opacity:.9"></span><span class="w-1 h-[12px]" style="background:rgba(84, 108, 229, .62);opacity:.9"></span><span class="w-1 h-[9px]" style="background:rgba(73, 99, 211, .50);opacity:.9"></span></div>
+      <div class="diagnostic-label" id="tblCell1Label"><span id="tblCell1LabelText">CELL 1 MAX</span><span class="diagnostic-mode-icon" aria-hidden="true">⇄</span></div>
+    </div>
+    <div class="diagnostic-row" role="button" tabindex="0" aria-pressed="false" data-toggle-cell="2" title="Klik untuk berganti antara Cell 2 Max dan Cell 2 Min">
+      <div class="diagnostic-value" id="tblCell2">4,180 mV</div>
+      <div class="diagnostic-bars flex items-end gap-0.5 h-8" aria-hidden="true"><span class="w-1 h-[9px]" style="background:rgba(77, 101, 221, .48);opacity:.9"></span><span class="w-1 h-[14px]" style="background:rgba(87, 105, 235, .58);opacity:.9"></span><span class="w-1 h-[20px]" style="background:rgba(104, 102, 239, .68);opacity:.9"></span><span class="w-1 h-[25px]" style="background:rgba(126, 91, 235, .78);opacity:.9"></span><span class="w-1 h-[17px] diagnostic-bar-blink" style="background:rgba(148, 87, 230, .88);opacity:.9;animation-delay:1.25s"></span><span class="w-1 h-[11px]" style="background:rgba(143, 88, 233, .90);opacity:.9"></span><span class="w-1 h-[23px]" style="background:rgba(124, 94, 237, .82);opacity:.9"></span><span class="w-1 h-[18px]" style="background:rgba(101, 105, 237, .72);opacity:.9"></span><span class="w-1 h-[13px]" style="background:rgba(84, 108, 229, .62);opacity:.9"></span><span class="w-1 h-[20px]" style="background:rgba(73, 99, 211, .50);opacity:.9"></span></div>
+      <div class="diagnostic-label" id="tblCell2Label"><span id="tblCell2LabelText">CELL 2 MAX</span><span class="diagnostic-mode-icon" aria-hidden="true">⇄</span></div>
+    </div>
+    <div class="diagnostic-row" role="button" tabindex="0" aria-pressed="false">
+      <div class="diagnostic-value" id="tblDeltaCellMax">18 mV</div>
+      <div class="diagnostic-bars flex items-end gap-0.5 h-8" aria-hidden="true"><span class="w-1 h-[17px]" style="background:rgba(77, 101, 221, .48);opacity:.9"></span><span class="w-1 h-[23px]" style="background:rgba(87, 105, 235, .58);opacity:.9"></span><span class="w-1 h-[14px]" style="background:rgba(104, 102, 239, .68);opacity:.9"></span><span class="w-1 h-[10px]" style="background:rgba(126, 91, 235, .78);opacity:.9"></span><span class="w-1 h-[19px]" style="background:rgba(148, 87, 230, .88);opacity:.9"></span><span class="w-1 h-[27px] diagnostic-bar-blink" style="background:rgba(143, 88, 233, .90);opacity:.9;animation-delay:1.5s"></span><span class="w-1 h-[18px]" style="background:rgba(124, 94, 237, .82);opacity:.9"></span><span class="w-1 h-[12px]" style="background:rgba(101, 105, 237, .72);opacity:.9"></span><span class="w-1 h-[21px]" style="background:rgba(84, 108, 229, .62);opacity:.9"></span><span class="w-1 h-[15px]" style="background:rgba(73, 99, 211, .50);opacity:.9"></span></div>
+      <div class="diagnostic-label">DELTA CELL MAX</div>
+    </div>
+  </div>
+  <div class="diagnostic-footer">
+    <span><i class="diagnostic-stream-dot"></i>DIAGNOSTIC STREAM ACTIVE</span>
+    <span>7 PARAMETERS</span>
+  </div>
+</section>
+</main>
+<script>
+    const bmsState = {
+      isCharging: false,
+      chgFet: true,
+      dhgFet: true,
+      xchg: true,
+      xdhg: true,
+      soc: 88,
+      voltage: 16240,
+      current: -1420,
+      averageCurrent: -1500,
+      currentGaugeShowsAverage: false,
+      dutyCycle: 23,
+      cellVoltage1: 4062,
+      cellVoltage2: 4058,
+      balance_stat: 1,
+      cell1_balancing_mAh: 100,
+      cell2_balancing_mAh: 20,
+      cycleCount: 738,
+      remainingCapacity: 4400,
+      fullChargeCapacity: 5000,
+      soh: 86,
+      avgTimeToFull: null,
+      avgTimeToEmpty: 287,
+      tempRaw: 3025,
+      circleBeatWatt: 12,
+      circleBeatProtocol: 0,
+      maxError: null,
+      alarm: {
+        ss: 0, // Safety Status (1 bit)
+        pf: 0  // Permanent Failure (1 bit)
+      },
+      diagnostic: {
+        maxChgMa: 2450,
+        maxDhgMa: -2680,
+        maxTempCell: 31.8,
+        minTempCell: 24.6,
+        cell1Max: 4185,
+        cell1Min: 3640,
+        cell2Max: 4180,
+        cell2Min: 3628,
+        deltaCellMax: 18
+      },
+      diagnosticCellView: {
+        cell1: 'max',
+        cell2: 'max'
+      }
+    };
+
+    const GAUGE_SCALE = {
+      voltageMaxMv: 18000,
+      currentMaxMa: 3000,
+      powerMaxW: 100,
+      temperatureMaxC: 60,
+      percentageMax: 100,
+      chargingHardwareMax: {
+        voltageV: 9,
+        currentA: 10,
+        powerW: 90
+      }
+    };
+
+    const mosfetChannels = {
+      charge: {
+        card: document.getElementById('cardCharge'),
+        permissionText: document.getElementById('btnChargeAllow'),
+        stateLabel: document.getElementById('chgStateLabel'),
+        fetKey: 'chgFet',
+        allowKey: 'xchg',
+      },
+      discharge: {
+        card: document.getElementById('cardDischarge'),
+        permissionText: document.getElementById('btnDischargeAllow'),
+        stateLabel: document.getElementById('dhgStateLabel'),
+        fetKey: 'dhgFet',
+        allowKey: 'xdhg',
+      },
+    };
+
+    function renderMosfetChannel(key) {
+      const channel = mosfetChannels[key];
+      if (!channel || !channel.card) return;
+
+      const isAllowed = bmsState[channel.allowKey] === true;
+      const isFetOn = bmsState[channel.fetKey] === true;
+      const effectiveActive = isAllowed && isFetOn;
+
+      channel.permissionText.textContent = isAllowed ? 'Allowed' : 'Not Allowed';
+      channel.permissionText.classList.toggle('is-not-allowed', !isAllowed);
+
+      channel.card.classList.toggle('fet-card-cutoff', !effectiveActive);
+      channel.stateLabel.textContent = effectiveActive ? 'ACTIVE' : 'CUTOFF';
+      channel.stateLabel.classList.toggle('text-white', effectiveActive);
+      channel.stateLabel.classList.toggle('text-white/75', !effectiveActive);
+    }
+
+    function renderMosfetCards() {
+      renderMosfetChannel('charge');
+      renderMosfetChannel('discharge');
+    }
+
+    function normalizeMosfetFlag(value) {
+      if (typeof value === 'boolean') return value;
+      if (typeof value === 'number' && Number.isFinite(value)) return value !== 0;
+      if (typeof value !== 'string') return null;
+      const normalized = value.trim().toLowerCase();
+      if (['1', 'true', 'on', 'active', 'enabled', 'allowed', 'yes'].includes(normalized)) return true;
+      if (['0', 'false', 'off', 'cutoff', 'cut off', 'disabled', 'not allowed', 'no'].includes(normalized)) return false;
+      return null;
+    }
+
+    const mosfetFieldAliases = {
+      chgFet: ['chgFet', 'chg_fet', 'CHG_FET'],
+      dhgFet: ['dhgFet', 'dhg_fet', 'DHG_FET'],
+      xchg: ['xchg', 'XCHG'],
+      xdhg: ['xdhg', 'XDHG'],
+    };
+
+    function setMosfetStatus(values) {
+      if (!values || typeof values !== 'object') return;
+      const payload = values.mosfet && typeof values.mosfet === 'object' ? values.mosfet : values;
+
+      Object.entries(mosfetFieldAliases).forEach(([stateKey, aliases]) => {
+        const field = aliases.find(alias => Object.prototype.hasOwnProperty.call(payload, alias));
+        if (!field) return;
+        const nextValue = normalizeMosfetFlag(payload[field]);
+        if (nextValue !== null) bmsState[stateKey] = nextValue;
+      });
+
+      renderMosfetCards();
+    }
+
+    function getMosfetStatus() {
+      return {
+        CHG_FET: bmsState.chgFet,
+        DHG_FET: bmsState.dhgFet,
+        XCHG: bmsState.xchg,
+        XDHG: bmsState.xdhg,
+      };
+    }
+
+    try {
+      renderMosfetCards();
+    } catch (err) {
+      console.error('Gagal menginisialisasi status MOSFET:', err);
+    }
+
+    const lifecycleCircleSvgNS = 'http://www.w3.org/2000/svg';
+    const lifecycleCircleOuterBarsGroup = document.getElementById('lifecycleCircleOuterBars');
+    const lifecycleCircleInnerTicksGroup = document.getElementById('lifecycleCircleInnerTicks');
+    const lifecycleCircleWattEl = document.getElementById('lifecycleCircleWatt');
+    const lifecycleCircleProtocolEl = document.getElementById('lifecycleCircleProtocol');
+    const lifecycleCircleRootEl = document.getElementById('lifecycleCircleBeat');
+    const LIFECYCLE_CIRCLE_CENTER = 250;
+    const LIFECYCLE_CIRCLE_RING_RADIUS = 99;
+    const LIFECYCLE_CIRCLE_TOTAL_BARS = 36;
+    const LIFECYCLE_CIRCLE_BAR_WIDTH = 7;
+    const LIFECYCLE_CIRCLE_MAX_ACTIVE = 4;
+    const lifecycleCircleBaseHeights = [
+      92, 42, 74, 58, 86, 48, 66, 36, 54,
+      88, 38, 64, 46, 78, 32, 58, 72, 44,
+      90, 52, 76, 34, 62, 48, 84, 40, 68,
+      50, 82, 36, 60, 44, 76, 52, 68, 40
+    ];
+    const lifecycleCircleBars = [];
+    const lifecycleCircleActiveBars = new Set();
+    const lifecycleCircleProtocolLabels = [
+      'Q.C 3.0',
+      'Q.C 2.0',
+      'FAST CHARGING',
+      'IDLE'
+    ];
+    let lifecycleCircleDisplayedWatt = Math.max(0, Math.round(Number(bmsState.circleBeatWatt) || 0));
+    let lifecycleCircleWattAnimationToken = 0;
+
+    if (lifecycleCircleInnerTicksGroup && lifecycleCircleOuterBarsGroup) {
+      for (let i = 0; i < 54; i++) {
+        const angle = (360 / 54) * i;
+        const tick = document.createElementNS(lifecycleCircleSvgNS, 'line');
+        tick.setAttribute('x1', LIFECYCLE_CIRCLE_CENTER);
+        tick.setAttribute('y1', LIFECYCLE_CIRCLE_CENTER - 88);
+        tick.setAttribute('x2', LIFECYCLE_CIRCLE_CENTER);
+        tick.setAttribute('y2', LIFECYCLE_CIRCLE_CENTER - 81);
+        tick.setAttribute('stroke', '#1c385c');
+        tick.setAttribute('stroke-width', '1.5');
+        tick.setAttribute('transform', `rotate(${angle} ${LIFECYCLE_CIRCLE_CENTER} ${LIFECYCLE_CIRCLE_CENTER})`);
+        lifecycleCircleInnerTicksGroup.appendChild(tick);
+      }
+
+      for (let i = 0; i < LIFECYCLE_CIRCLE_TOTAL_BARS; i++) {
+        const angle = (360 / LIFECYCLE_CIRCLE_TOTAL_BARS) * i;
+        const initialHeight = lifecycleCircleBaseHeights[i];
+        const rect = document.createElementNS(lifecycleCircleSvgNS, 'rect');
+        rect.setAttribute('x', LIFECYCLE_CIRCLE_CENTER - LIFECYCLE_CIRCLE_BAR_WIDTH / 2);
+        rect.setAttribute('y', LIFECYCLE_CIRCLE_CENTER - LIFECYCLE_CIRCLE_RING_RADIUS - initialHeight);
+        rect.setAttribute('width', LIFECYCLE_CIRCLE_BAR_WIDTH);
+        rect.setAttribute('height', initialHeight);
+        rect.setAttribute('rx', '1');
+        rect.setAttribute('fill', 'url(#lifecycleCircleBarGradient)');
+        rect.setAttribute('transform', `rotate(${angle} ${LIFECYCLE_CIRCLE_CENTER} ${LIFECYCLE_CIRCLE_CENTER})`);
+        lifecycleCircleOuterBarsGroup.appendChild(rect);
+        lifecycleCircleBars.push({ element: rect, baseHeight: initialHeight });
+      }
+    }
+
+    function lifecycleCircleEaseInOutSine(t) {
+      return -(Math.cos(Math.PI * t) - 1) / 2;
+    }
+
+    function updateLifecycleCircleBarHeight(bar, height) {
+      bar.element.setAttribute('y', LIFECYCLE_CIRCLE_CENTER - LIFECYCLE_CIRCLE_RING_RADIUS - height);
+      bar.element.setAttribute('height', height);
+    }
+
+    function pickLifecycleCircleIdleBar() {
+      const candidates = [];
+      for (let i = 0; i < LIFECYCLE_CIRCLE_TOTAL_BARS; i++) {
+        const prev = (i - 1 + LIFECYCLE_CIRCLE_TOTAL_BARS) % LIFECYCLE_CIRCLE_TOTAL_BARS;
+        const next = (i + 1) % LIFECYCLE_CIRCLE_TOTAL_BARS;
+        if (!lifecycleCircleActiveBars.has(i) &&
+            !lifecycleCircleActiveBars.has(prev) &&
+            !lifecycleCircleActiveBars.has(next)) candidates.push(i);
+      }
+      return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : -1;
+    }
+
+    function animateLifecycleCircleBar(index) {
+      lifecycleCircleActiveBars.add(index);
+      const bar = lifecycleCircleBars[index];
+      const startHeight = bar.baseHeight;
+      const peakHeight = Math.min(115, startHeight + 28 + Math.random() * 24);
+      const growDuration = 2000 + Math.random() * 1000;
+      const shrinkDuration = 2000 + Math.random() * 1000;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        if (elapsed < growDuration) {
+          const progress = lifecycleCircleEaseInOutSine(elapsed / growDuration);
+          updateLifecycleCircleBarHeight(bar, startHeight + (peakHeight - startHeight) * progress);
+          requestAnimationFrame(step);
+        } else if (elapsed < growDuration + shrinkDuration) {
+          const progress = lifecycleCircleEaseInOutSine((elapsed - growDuration) / shrinkDuration);
+          updateLifecycleCircleBarHeight(bar, peakHeight - (peakHeight - startHeight) * progress);
+          requestAnimationFrame(step);
+        } else {
+          updateLifecycleCircleBarHeight(bar, startHeight);
+          lifecycleCircleActiveBars.delete(index);
+          setTimeout(maintainLifecycleCircleActiveBars, 200 + Math.random() * 600);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function maintainLifecycleCircleActiveBars() {
+      while (lifecycleCircleActiveBars.size < LIFECYCLE_CIRCLE_MAX_ACTIVE) {
+        const nextIndex = pickLifecycleCircleIdleBar();
+        if (nextIndex < 0) break;
+        animateLifecycleCircleBar(nextIndex);
+      }
+    }
+
+    if (lifecycleCircleBars.length) {
+      for (let i = 0; i < LIFECYCLE_CIRCLE_MAX_ACTIVE; i++) {
+        setTimeout(maintainLifecycleCircleActiveBars, i * 650);
+      }
+    }
+
+    function updateCircleBeatUI(watt, protocolCode) {
+      const numericWatt = Number(watt);
+      const targetWatt = Number.isFinite(numericWatt) ? Math.max(0, Math.round(numericWatt)) : 0;
+      const parsedProtocol = Number(protocolCode);
+      const validProtocol = Number.isInteger(parsedProtocol) && parsedProtocol >= 0 && parsedProtocol <= 3
+        ? parsedProtocol : 0;
+
+      bmsState.circleBeatWatt = targetWatt;
+      bmsState.circleBeatProtocol = validProtocol;
+      if (!lifecycleCircleWattEl || !lifecycleCircleProtocolEl || !lifecycleCircleRootEl) return;
+
+      lifecycleCircleProtocolEl.textContent = lifecycleCircleProtocolLabels[validProtocol];
+      lifecycleCircleRootEl.setAttribute('aria-label',
+        `Charging power: ${targetWatt} watt, ${lifecycleCircleProtocolLabels[validProtocol]}`);
+
+      const token = ++lifecycleCircleWattAnimationToken;
+      const startValue = lifecycleCircleDisplayedWatt;
+      const startTime = performance.now();
+      const duration = 650;
+      function animateWatt(now) {
+        if (token !== lifecycleCircleWattAnimationToken) return;
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = lifecycleCircleEaseInOutSine(progress);
+        lifecycleCircleWattEl.textContent = Math.round(startValue + (targetWatt - startValue) * eased).toLocaleString();
+        if (progress < 1) requestAnimationFrame(animateWatt);
+        else lifecycleCircleDisplayedWatt = targetWatt;
+      }
+      requestAnimationFrame(animateWatt);
+    }
+
+    const chargingRecommendation = {
+      hardware: {
+        voltage: GAUGE_SCALE.chargingHardwareMax.voltageV,
+        current: GAUGE_SCALE.chargingHardwareMax.currentA,
+        power: GAUGE_SCALE.chargingHardwareMax.powerW
+      },
+      software: { voltage: 8.4, current: 5.0, power: 42 }
+    };
+
+    function updateCellBalancingCard() {
+      const toValidMah = (value) => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+      };
+      const cell1Mah = toValidMah(bmsState.cell1_balancing_mAh);
+      const cell2Mah = toValidMah(bmsState.cell2_balancing_mAh);
+      const status = Number(bmsState.balance_stat);
+      const totalMah = cell1Mah + cell2Mah;
+
+      const width1 = totalMah > 0 ? (cell1Mah / totalMah) * 100 : 0;
+      const width2 = totalMah > 0 ? (cell2Mah / totalMah) * 100 : 0;
+
+      const label1 = document.getElementById('cell1BalancingLabel');
+      const label2 = document.getElementById('cell2BalancingLabel');
+      const bar1 = document.getElementById('bar-cell1');
+      const bar2 = document.getElementById('bar-cell2');
+      const badge = document.getElementById('balanceStatusBadge');
+      const track = document.getElementById('cellBalancingBarTrack');
+      if (!label1 || !label2 || !bar1 || !bar2 || !badge || !track) return;
+
+      label1.textContent = `Cell 1: ${cell1Mah.toFixed(1)} mAh`;
+      label2.textContent = `Cell 2: ${cell2Mah.toFixed(1)} mAh`;
+      bar1.style.width = `${width1}%`;
+      bar2.style.width = `${width2}%`;
+
+      const cell1Active = status === 1;
+      const cell2Active = status === 2;
+      label1.classList.toggle('active', cell1Active);
+      label2.classList.toggle('active', cell2Active);
+      bar1.classList.toggle('active', cell1Active);
+      bar2.classList.toggle('active', cell2Active);
+
+      badge.classList.toggle('cell1-active', cell1Active);
+      badge.classList.toggle('cell2-active', cell2Active);
+      badge.textContent = status === 1
+        ? 'BALANCING: CELL 1'
+        : (status === 2 ? 'BALANCING: CELL 2' : 'BALANCING: IDLE');
+
+      track.setAttribute('aria-label',
+        `Cell 1 membuang ${cell1Mah.toFixed(1)} mAh; Cell 2 membuang ${cell2Mah.toFixed(1)} mAh`);
+    }
+
+    function updateCellBalancingUI(balanceStat, cell1Mah, cell2Mah) {
+      const nextStatus = Number(balanceStat);
+      bmsState.balance_stat = [0, 1, 2].includes(nextStatus) ? nextStatus : 0;
+      const toValidMah = (value) => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+      };
+      bmsState.cell1_balancing_mAh = toValidMah(cell1Mah);
+      bmsState.cell2_balancing_mAh = toValidMah(cell2Mah);
+      updateCellBalancingCard();
+    }
+
+    function updateChargingRecommendationCard() {
+      const hw = chargingRecommendation.hardware;
+      const sw = chargingRecommendation.software;
+
+      document.getElementById('recVoltage').innerText = `${sw.voltage.toFixed(1)}V`;
+      document.getElementById('recCurrent').innerText = `${sw.current.toFixed(1)}A`;
+      document.getElementById('recPower').innerText = `${sw.power}W`;
+
+      const setRing = (id, value, maximum, circumference) => {
+        const ratio = maximum > 0 ? Math.max(0, Math.min(value / maximum, 1)) : 0;
+        const progress = (ratio * circumference).toFixed(1);
+        document.getElementById(id).setAttribute('stroke-dasharray', `${progress} ${circumference}`);
+      };
+
+      setRing('voltage-ring', sw.voltage, hw.voltage, 226);
+      setRing('current-ring', sw.current, hw.current, 302);
+      setRing('power-ring', sw.power, hw.power, 377);
+    }
+
+    const timeLabels = [];
+    const socHistory = [];
+    const cell1History = [];
+    const cell2History = [];
+
+    const now = new Date();
+    for (let i = 12; i >= 0; i--) {
+      const t = new Date(now.getTime() - i * 3000);
+      timeLabels.push(t.toLocaleTimeString('id-ID', { hour12: false }));
+      socHistory.push(85 + Math.floor(Math.sin(i * 0.8) * 4));
+      cell1History.push(4050 + Math.floor(Math.random() * 14));
+      cell2History.push(4046 + Math.floor(Math.random() * 14));
+    }
+
+    const socGlowPlugin = {
+      id: 'socGlowPlugin',
+      beforeDatasetDraw(chart, args) {
+        if (args.index !== 0) return;
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.shadowColor = 'rgba(174, 92, 255, 0.42)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+      },
+      afterDatasetDraw(chart, args) {
+        if (args.index !== 0) return;
+        chart.ctx.restore();
+      }
+    };
+
+    const ctxSoc = document.getElementById('chartSocCurve').getContext('2d');
+    const chartSoc = new Chart(ctxSoc, {
+      type: 'line',
+      data: {
+        labels: [...timeLabels],
+        datasets: [{
+          label: 'State of Charge (%)',
+          data: [...socHistory],
+          borderColor: (context) => {
+            const chart = context.chart;
+            const { ctx, chartArea } = chart;
+            if (!chartArea) return '#9146b8';
+            const lineGradient = ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
+            lineGradient.addColorStop(0, '#8742b2');
+            lineGradient.addColorStop(1, '#a04fc0');
+            return lineGradient;
+          },
+          borderWidth: 4,
+          borderCapStyle: 'round',
+          borderJoinStyle: 'round',
+          tension: 0.45,
+          fill: false,
+          pointRadius: 0,
+          pointHoverRadius: 0,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            enabled: true,
+            backgroundColor: '#0f1325',
+            titleColor: '#f43f5e',
+            bodyColor: '#fff',
+            borderColor: 'rgba(236, 72, 153, 0.4)',
+            borderWidth: 1,
+            callbacks: {
+              label: (ctx) => `SOC: ${ctx.parsed.y}%`
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
+          },
+          y: {
+            min: 0,
+            max: 100,
+            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
+          }
+        }
+      },
+      plugins: [socGlowPlugin]
+    });
+
+    const glassEffectPlugin = {
+        id: 'glassEffectPlugin',
+        beforeDatasetsDraw(chart) {
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+        },
+        afterDatasetsDraw(chart) {
+            chart.ctx.restore();
+        }
+    };
+
+    const ctxCells = document.getElementById('chartCellVoltages').getContext('2d');
+    const chartCells = new Chart(ctxCells, {
+      type: 'line',
+      data: {
+        labels: [...timeLabels],
+        datasets: [
+          {
+            label: 'Cell 1 Voltage',
+            data: [...cell1History],
+            borderWidth: 0,
+            fill: true,
+            tension: 0.5,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            backgroundColor: (context) => {
+                const chart = context.chart;
+                const {ctx, chartArea} = chart;
+                if (!chartArea) return null;
+                const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                gradient.addColorStop(0,    'rgba(238, 66, 255, 1)');
+                gradient.addColorStop(0.25, 'rgba(238, 66, 255, 0.85)');
+                gradient.addColorStop(0.6,  'rgba(238, 66, 255, 0.4)');
+                gradient.addColorStop(0.9,  'rgba(238, 66, 255, 0.1)');
+                gradient.addColorStop(1,    'rgba(238, 66, 255, 0)');
+                return gradient;
+            }
+          },
+          {
+            label: 'Cell 2 Voltage',
+            data: [...cell2History],
+            borderWidth: 0,
+            fill: true,
+            tension: 0.5,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            backgroundColor: (context) => {
+                const chart = context.chart;
+                const {ctx, chartArea} = chart;
+                if (!chartArea) return null;
+                const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                gradient.addColorStop(0,    'rgba(22, 219, 255, 1)');
+                gradient.addColorStop(0.25, 'rgba(22, 219, 255, 0.85)');
+                gradient.addColorStop(0.6,  'rgba(22, 219, 255, 0.4)');
+                gradient.addColorStop(0.9,  'rgba(22, 219, 255, 0.1)');
+                gradient.addColorStop(1,    'rgba(22, 219, 255, 0)');
+                return gradient;
+            }
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0f1325',
+            borderColor: 'rgba(255, 255, 255, 0.1)',
+            borderWidth: 1,
+            titleColor: '#e2e8f0',
+            bodyColor: '#cbd5e1'
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
+          },
+          y: {
+            min: 3950,
+            max: 4200,
+            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
+          }
+        }
+      },
+      plugins: [glassEffectPlugin]
+    });
+
+    function toggleChargeState() {
+      bmsState.isCharging = !bmsState.isCharging;
+      const btn = document.getElementById('chargeToggleText');
+
+      if (bmsState.isCharging) {
+        if (btn) btn.innerText = "Sim: Charging Mode (Active)";
+        bmsState.avgTimeToFull = 74;
+        bmsState.avgTimeToEmpty = null;
+        bmsState.averageCurrent = 2300;
+        bmsState.current = 2350;
+      } else {
+        if (btn) btn.innerText = "Sim: Discharge Mode";
+        bmsState.avgTimeToFull = null;
+        bmsState.avgTimeToEmpty = 287;
+        bmsState.averageCurrent = -1500;
+        bmsState.current = -1420;
+      }
+      updateUI();
+    }
+
+    const REMAIN_CAPACITY_TICK_COUNT = 36;
+    const REMAIN_CAPACITY_GRADIENT = [
+      { pos: 0.00, color: [92, 68, 195] },
+      { pos: 0.45, color: [148, 52, 215] },
+      { pos: 0.78, color: [204, 42, 126] },
+      { pos: 1.00, color: [236, 82, 118] }
+    ];
+    const SOH_GRADIENT = [
+      { pos: 0.00, color: [48, 86, 190] },
+      { pos: 0.45, color: [20, 184, 218] },
+      { pos: 0.78, color: [32, 208, 168] },
+      { pos: 1.00, color: [58, 162, 248] }
+    ];
+
+    function getTickGradientColor(gradient, position) {
+      for (let i = 0; i < gradient.length - 1; i++) {
+        const start = gradient[i];
+        const end = gradient[i + 1];
+        if (position >= start.pos && position <= end.pos) {
+          const t = (position - start.pos) / (end.pos - start.pos);
+          return start.color.map((value, index) =>
+            Math.round(value + (end.color[index] - value) * t)
+          );
+        }
+      }
+      return gradient[gradient.length - 1].color;
+    }
+
+    function getRemainCapacityGradientColor(position) {
+      return getTickGradientColor(REMAIN_CAPACITY_GRADIENT, position);
+    }
+
+    function getSohGradientColor(position) {
+      return getTickGradientColor(SOH_GRADIENT, position);
+    }
+
+    function updateRemainingCapacityUI() {
+      const tickBar = document.getElementById('remainCapacityTickBar');
+      const capacityText = document.getElementById('remainCapacityText');
+      if (!tickBar || !capacityText) return;
+
+      if (tickBar.childElementCount !== REMAIN_CAPACITY_TICK_COUNT) {
+        tickBar.replaceChildren();
+        for (let i = 0; i < REMAIN_CAPACITY_TICK_COUNT; i++) {
+          const tick = document.createElement('span');
+          tick.className = 'remain-capacity-tick';
+          tickBar.appendChild(tick);
+        }
+      }
+
+      const remaining = Number(bmsState.remainingCapacity);
+      const fcc = Number(bmsState.fullChargeCapacity);
+      const valid = Number.isFinite(remaining) && remaining >= 0 &&
+                    Number.isFinite(fcc) && fcc > 0;
+
+      if (!valid) {
+        capacityText.textContent = '-- / -- mAh';
+        Array.from(tickBar.children).forEach(tick => {
+          tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
+          tick.style.boxShadow = 'none';
+        });
+        tickBar.setAttribute('aria-valuenow', '0');
+        return;
+      }
+
+      capacityText.textContent = `${Math.round(remaining).toLocaleString('id-ID')} / ${Math.round(fcc).toLocaleString('id-ID')} mAh`;
+      const ratio = Math.max(0, Math.min(1, remaining / fcc));
+      const activeTicks = Math.min(REMAIN_CAPACITY_TICK_COUNT,
+        Math.max(0, Math.round(ratio * REMAIN_CAPACITY_TICK_COUNT)));
+
+      Array.from(tickBar.children).forEach((tick, index) => {
+        if (index < activeTicks) {
+          const position = REMAIN_CAPACITY_TICK_COUNT > 1
+            ? index / (REMAIN_CAPACITY_TICK_COUNT - 1) : 0;
+          const [r, g, b] = getRemainCapacityGradientColor(position);
+          tick.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+          tick.style.boxShadow = `0 0 7px rgba(${r}, ${g}, ${b}, .48)`;
+        } else {
+          tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
+          tick.style.boxShadow = 'none';
+        }
+      });
+
+      tickBar.setAttribute('aria-valuenow', String(Math.round(ratio * GAUGE_SCALE.percentageMax)));
+      tickBar.setAttribute('aria-valuetext', `${Math.round(remaining)} of ${Math.round(fcc)} mAh`);
+    }
+
+    function updateStateOfHealthUI(sohValue) {
+      if (arguments.length > 0) {
+        const parsed = sohValue === null || sohValue === '' ? null : Number(sohValue);
+        bmsState.soh = parsed !== null && Number.isFinite(parsed)
+          ? Math.max(0, Math.min(GAUGE_SCALE.percentageMax, parsed))
+          : null;
+      }
+
+      const tickBar = document.getElementById('sohTickBar');
+      const sohText = document.getElementById('sohText');
+      if (!tickBar || !sohText) return;
+
+      if (tickBar.childElementCount !== REMAIN_CAPACITY_TICK_COUNT) {
+        tickBar.replaceChildren();
+        for (let i = 0; i < REMAIN_CAPACITY_TICK_COUNT; i++) {
+          const tick = document.createElement('span');
+          tick.className = 'remain-capacity-tick';
+          tickBar.appendChild(tick);
+        }
+      }
+
+      const sohRaw = bmsState.soh === null || bmsState.soh === '' ? NaN : Number(bmsState.soh);
+      const valid = Number.isFinite(sohRaw);
+
+      if (!valid) {
+        sohText.textContent = '--%';
+        Array.from(tickBar.children).forEach(tick => {
+          tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
+          tick.style.boxShadow = 'none';
+        });
+        tickBar.setAttribute('aria-valuenow', '0');
+        tickBar.setAttribute('aria-valuetext', 'Unavailable');
+        return;
+      }
+
+      const clampedSoh = Math.max(0, Math.min(GAUGE_SCALE.percentageMax, sohRaw));
+      sohText.textContent = `${Math.round(clampedSoh)}%`;
+      const ratio = clampedSoh / GAUGE_SCALE.percentageMax;
+      const activeTicks = Math.min(REMAIN_CAPACITY_TICK_COUNT,
+        Math.max(0, Math.round(ratio * REMAIN_CAPACITY_TICK_COUNT)));
+
+      Array.from(tickBar.children).forEach((tick, index) => {
+        if (index < activeTicks) {
+          const position = REMAIN_CAPACITY_TICK_COUNT > 1
+            ? index / (REMAIN_CAPACITY_TICK_COUNT - 1) : 0;
+          const [r, g, b] = getSohGradientColor(position);
+          tick.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+          tick.style.boxShadow = `0 0 7px rgba(${r}, ${g}, ${b}, .48)`;
+        } else {
+          tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
+          tick.style.boxShadow = 'none';
+        }
+      });
+
+      tickBar.setAttribute('aria-valuenow', String(Math.round(clampedSoh)));
+      tickBar.setAttribute('aria-valuetext', `${Math.round(clampedSoh)} percent`);
+    }
+
+    function updateCurrentGaugeUI() {
+      const isAverage = Boolean(bmsState.currentGaugeShowsAverage);
+      const reading = Number(isAverage ? bmsState.averageCurrent : bmsState.current);
+      const valueEl = document.getElementById('gauge2Val');
+      const labelEl = document.getElementById('gauge2Label');
+      const unitEl = document.getElementById('gauge2Unit');
+      const ringEl = document.getElementById('gauge2Circle');
+      const toggleEl = document.getElementById('currentGaugeToggle');
+
+      if (valueEl) {
+        if (Number.isFinite(reading)) {
+          valueEl.textContent = String(Math.abs(Math.round(reading)));
+        } else {
+          valueEl.textContent = '--';
+        }
+      }
+      if (labelEl) labelEl.textContent = isAverage ? 'AVG CURRENT' : 'CURRENT';
+      if (unitEl) unitEl.textContent = 'mA';
+      if (ringEl) {
+        const progress = Number.isFinite(reading)
+          ? Math.max(0, Math.min(100, Math.abs(reading) / GAUGE_SCALE.currentMaxMa * 100))
+          : 0;
+        ringEl.setAttribute('stroke-dasharray', `${progress.toFixed(1)}, 100`);
+      }
+      if (toggleEl) {
+        toggleEl.setAttribute('aria-pressed', String(isAverage));
+        toggleEl.setAttribute(
+          'aria-label',
+          `${isAverage ? 'Average Current' : 'Current'}: ${valueEl ? valueEl.textContent : '--'} mA. Ketuk untuk beralih ke ${isAverage ? 'Current' : 'Average Current'}.`
+        );
+        toggleEl.title = `Ketuk untuk menampilkan ${isAverage ? 'Current' : 'Average Current'}`;
+      }
+    }
+
+    const currentGaugeToggle = document.getElementById('currentGaugeToggle');
+    if (currentGaugeToggle) {
+      currentGaugeToggle.addEventListener('click', () => {
+        bmsState.currentGaugeShowsAverage = !bmsState.currentGaugeShowsAverage;
+        updateCurrentGaugeUI();
+      });
+    }
+
+    function gaugeProgress(value, maximum) {
+      const numericValue = Number(value);
+      const numericMaximum = Number(maximum);
+      if (!Number.isFinite(numericValue) || !Number.isFinite(numericMaximum) || numericMaximum <= 0) return 0;
+      return Math.max(0, Math.min(100, (numericValue / numericMaximum) * 100));
+    }
+
+    function setGaugeRingProgress(elementId, value, maximum) {
+      const ring = document.getElementById(elementId);
+      if (!ring) return;
+      const progress = gaugeProgress(value, maximum);
+      ring.setAttribute('stroke-dasharray', `${progress.toFixed(1)}, 100`);
+    }
+
+    function updatePerformanceGaugeUI(tempCelsius) {
+      const voltageMv = Number(bmsState.voltage);
+      const currentMa = Number(bmsState.current);
+      const voltageValue = document.getElementById('gauge1Val');
+      const voltageUnit = document.getElementById('gauge1Unit');
+      if (Number.isFinite(voltageMv)) {
+        if (voltageValue) voltageValue.textContent = String(Math.round(voltageMv));
+        setGaugeRingProgress('gauge1Circle', voltageMv, GAUGE_SCALE.voltageMaxMv);
+      } else if (voltageValue) {
+        voltageValue.textContent = '--';
+        setGaugeRingProgress('gauge1Circle', 0, GAUGE_SCALE.voltageMaxMv);
+      }
+      if (voltageUnit) voltageUnit.textContent = 'mV';
+
+      const powerValue = Number.isFinite(voltageMv) && Number.isFinite(currentMa)
+        ? Math.abs(voltageMv * currentMa) / 1000000
+        : NaN;
+      const powerValueEl = document.getElementById('gauge3Val');
+      const powerUnitEl = document.getElementById('gauge3Unit');
+      if (powerValueEl) powerValueEl.textContent = Number.isFinite(powerValue) ? String(Math.round(powerValue)) : '--';
+      if (powerUnitEl) powerUnitEl.textContent = 'W';
+      setGaugeRingProgress('gauge3Circle', Number.isFinite(powerValue) ? powerValue : 0, GAUGE_SCALE.powerMaxW);
+
+      const dutyValue = Number(bmsState.dutyCycle);
+      const dutyValueEl = document.getElementById('gauge4Val');
+      if (dutyValueEl) dutyValueEl.textContent = Number.isFinite(dutyValue) ? String(Math.round(dutyValue)) : '--';
+      setGaugeRingProgress('gauge4Circle', Number.isFinite(dutyValue) ? dutyValue : 0, GAUGE_SCALE.percentageMax);
+
+      const tempFill = document.getElementById('tempThermoFill');
+      if (tempFill && Number.isFinite(Number(tempCelsius))) {
+        const temperatureProgress = gaugeProgress(Math.max(0, Number(tempCelsius)), GAUGE_SCALE.temperatureMaxC);
+        tempFill.style.height = `${Math.max(3, temperatureProgress)}%`;
+      }
+    }
+
+    function updateUI() {
+      renderMosfetCards();
+      document.getElementById('socValueDisplay').innerText = `${Math.round(bmsState.soc)}%`;
+      const maxErrorElem = document.getElementById('socMaxError');
+      maxErrorElem.innerText = bmsState.maxError !== null && Number.isFinite(Number(bmsState.maxError))
+        ? `${Number(bmsState.maxError)}%`
+        : '--';
+      updateChargingRecommendationCard();
+      updateCellBalancingCard();
+      updateCurrentGaugeUI();
+
+      const socTimeEstimate = document.getElementById('socTimeEstimate');
+      const socTimeLabel = document.getElementById('socTimeLabel');
+      const socModeState = document.getElementById('socModeState');
+      const isTimeToFull = bmsState.avgTimeToFull !== null && bmsState.avgTimeToFull > 0;
+      const remainingMinutes = isTimeToFull ? bmsState.avgTimeToFull : bmsState.avgTimeToEmpty;
+      const modeLabel = Math.abs(bmsState.current) <= 50
+        ? 'Standby'
+        : (bmsState.isCharging ? 'Charging' : 'Discharge');
+
+      socModeState.innerText = modeLabel;
+      socModeState.className = modeLabel === 'Charging'
+        ? 'font-bold text-emerald-300'
+        : (modeLabel === 'Standby' ? 'font-bold text-amber-300' : 'font-bold text-purple-200');
+
+      socTimeLabel.innerText = isTimeToFull ? 'TIME TO FULL' : 'TIME TO EMPTY';
+      socTimeLabel.className = isTimeToFull
+        ? 'text-[9px] font-bold tracking-wider uppercase block text-emerald-300'
+        : 'text-[9px] font-bold tracking-wider uppercase block text-purple-200';
+      if (Number.isFinite(remainingMinutes) && remainingMinutes >= 0) {
+        const totalMinutes = Math.round(remainingMinutes);
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        socTimeEstimate.innerText = `${hours}h ${minutes}m`;
+      } else {
+        socTimeEstimate.innerText = '--';
+      }
+
+      updateRemainingCapacityUI();
+      updateStateOfHealthUI();
+
+      let tempC = (bmsState.tempRaw * 0.1) - 273.15;
+      document.getElementById('tempCelsiusVal').innerText = `${tempC.toFixed(1)} °C`;
+      updatePerformanceGaugeUI(tempC);
+
+      document.getElementById('cell1Val').innerText = `${bmsState.cellVoltage1} mV`;
+      document.getElementById('cell2Val').innerText = `${bmsState.cellVoltage2} mV`;
+      const delta = Math.abs(bmsState.cellVoltage1 - bmsState.cellVoltage2);
+      document.getElementById('cellDelta').innerText = `${delta} mV`;
+
+      renderAlarmHexUI();
+      renderDiagnosticTable();
+      document.getElementById('lifecycleCycleCountVal').innerText = bmsState.cycleCount.toLocaleString();
+    }
+
+    // ---------------------------------------------------------------------
+    // ALARM HEXAGON UI (Safety Status & Permanent Failure) & DIAGNOSTIC
+    // ---------------------------------------------------------------------
+    function toFiniteNumber(value) {
+      if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
+      const num = Number(value);
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function normalizeAlarmBit(value) {
+      if (typeof value === 'boolean') return value ? 1 : 0;
+      if (typeof value === 'number' && Number.isFinite(value)) return value !== 0 ? 1 : 0;
+      if (typeof value !== 'string') return null;
+      const normalized = value.trim().toLowerCase();
+      if (['1', 'true', 'alert', 'active', 'on', 'fault', 'failure', 'protected', 'yes'].includes(normalized)) return 1;
+      if (['0', 'false', 'normal', 'clear', 'off', 'ok', 'safe', 'stable', 'no'].includes(normalized)) return 0;
+      return null;
+    }
+
+    function formatDiagnosticInt(value, unit) {
+      const num = toFiniteNumber(value);
+      if (num === null) return `-- ${unit}`;
+      return `${Math.round(num).toLocaleString('en-US')} ${unit}`;
+    }
+
+    function formatDiagnosticTemp(value) {
+      const num = toFiniteNumber(value);
+      if (num === null) return '-- °C';
+      return `${num.toFixed(1)} °C`;
+    }
+
+    function renderAlarmHexUI() {
+      const ssBit = bmsState.alarm.ss === 1 ? 1 : 0;
+      const pfBit = bmsState.alarm.pf === 1 ? 1 : 0;
+
+      // Safety Status (Blue Hex)
+      const ssItem = document.getElementById('alarmItemSS');
+      const ssWrap = document.getElementById('alarmWrapSS');
+      const ssHex = document.getElementById('safetyStatusHex');
+      const ssScore = document.getElementById('safetyStatusScore');
+      const ssText = document.getElementById('safetyStatusText');
+
+      const ssIsAlert = ssBit === 1;
+      const ssPoint = ssIsAlert ? 0 : 100;
+      const ssLabel = ssIsAlert ? 'PROTECTED' : 'STABLE';
+
+      if (ssItem) ssItem.classList.toggle('is-alert', ssIsAlert);
+      if (ssWrap) ssWrap.classList.toggle('is-alert', ssIsAlert);
+      if (ssHex) {
+        ssHex.classList.toggle('is-alert', ssIsAlert);
+        ssHex.setAttribute('aria-label', `Safety Status: ${ssPoint}, ${ssLabel}`);
+      }
+      if (ssScore) ssScore.textContent = String(ssPoint);
+      if (ssText) ssText.textContent = ssLabel;
+
+      // Permanent Failure (Purple Hex)
+      const pfItem = document.getElementById('alarmItemPF');
+      const pfWrap = document.getElementById('alarmWrapPF');
+      const pfHex = document.getElementById('pfStatusHex');
+      const pfScore = document.getElementById('pfStatusScore');
+      const pfText = document.getElementById('pfStatusText');
+
+      const pfIsAlert = pfBit === 1;
+      const pfPoint = pfIsAlert ? 0 : 100;
+      const pfLabel = pfIsAlert ? 'FAILURE' : 'SAFE';
+
+      if (pfItem) pfItem.classList.toggle('is-alert', pfIsAlert);
+      if (pfWrap) pfWrap.classList.toggle('is-alert', pfIsAlert);
+      if (pfHex) {
+        pfHex.classList.toggle('is-alert', pfIsAlert);
+        pfHex.setAttribute('aria-label', `Permanent Failure: ${pfPoint}, ${pfLabel}`);
+      }
+      if (pfScore) pfScore.textContent = String(pfPoint);
+      if (pfText) pfText.textContent = pfLabel;
+    }
+
+    function renderDiagnosticTable() {
+      const d = bmsState.diagnostic;
+      const v = bmsState.diagnosticCellView;
+
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+
+      setText('tblMaxChgMa', formatDiagnosticInt(d.maxChgMa, 'mA'));
+      setText('tblMaxDhgMa', formatDiagnosticInt(d.maxDhgMa, 'mA'));
+      setText('tblMaxTempCell', formatDiagnosticTemp(d.maxTempCell));
+      setText('tblMinTempCell', formatDiagnosticTemp(d.minTempCell));
+
+      const cell1IsMin = v.cell1 === 'min';
+      setText('tblCell1', formatDiagnosticInt(cell1IsMin ? d.cell1Min : d.cell1Max, 'mV'));
+      setText('tblCell1LabelText', cell1IsMin ? 'CELL 1 MIN' : 'CELL 1 MAX');
+
+      const cell2IsMin = v.cell2 === 'min';
+      setText('tblCell2', formatDiagnosticInt(cell2IsMin ? d.cell2Min : d.cell2Max, 'mV'));
+      setText('tblCell2LabelText', cell2IsMin ? 'CELL 2 MIN' : 'CELL 2 MAX');
+
+      setText('tblDeltaCellMax', formatDiagnosticInt(d.deltaCellMax, 'mV'));
+
+      const rowCell1 = document.querySelector('[data-toggle-cell="1"]');
+      if (rowCell1) {
+        rowCell1.setAttribute('aria-label',
+          `Cell 1 ${cell1IsMin ? 'Min' : 'Max'}. Klik untuk beralih ke ${cell1IsMin ? 'Max' : 'Min'}.`);
+      }
+      const rowCell2 = document.querySelector('[data-toggle-cell="2"]');
+      if (rowCell2) {
+        rowCell2.setAttribute('aria-label',
+          `Cell 2 ${cell2IsMin ? 'Min' : 'Max'}. Klik untuk beralih ke ${cell2IsMin ? 'Max' : 'Min'}.`);
+      }
+    }
+
+    const alarmFieldAliases = {
+      ss: ['ss', 'SS', 'safetyAlert', 'safety_alert', 'safetyStatus', 'safety_status'],
+      pf: ['pf', 'PF', 'pfAlert', 'pf_alert', 'permanentFailure', 'permanent_failure']
+    };
+
+    function setAlarmStatus(values) {
+      if (!values || typeof values !== 'object') return;
+      const payload = values.alarm && typeof values.alarm === 'object' ? values.alarm : values;
+      Object.entries(alarmFieldAliases).forEach(([stateKey, aliases]) => {
+        const field = aliases.find(alias => Object.prototype.hasOwnProperty.call(payload, alias));
+        if (!field) return;
+        const bit = normalizeAlarmBit(payload[field]);
+        if (bit !== null) bmsState.alarm[stateKey] = bit;
+      });
+      renderAlarmHexUI();
+    }
+
+    function getAlarmStatus() {
+      return { ss: bmsState.alarm.ss, pf: bmsState.alarm.pf };
+    }
+
+    const diagnosticFieldAliases = {
+      maxChgMa: ['maxChgMa', 'max_chg_ma', 'maxChgCurrent', 'max_chg_current'],
+      maxDhgMa: ['maxDhgMa', 'max_dhg_ma', 'maxDhgCurrent', 'max_dhg_current'],
+      maxTempCell: ['maxTempCell', 'max_temp_cell', 'maxTemp', 'max_temp'],
+      minTempCell: ['minTempCell', 'min_temp_cell', 'minTemp', 'min_temp'],
+      cell1Max: ['cell1Max', 'cell1_max', 'cell1MaxMv', 'cell1_max_mv'],
+      cell1Min: ['cell1Min', 'cell1_min', 'cell1MinMv', 'cell1_min_mv'],
+      cell2Max: ['cell2Max', 'cell2_max', 'cell2MaxMv', 'cell2_max_mv'],
+      cell2Min: ['cell2Min', 'cell2_min', 'cell2MinMv', 'cell2_min_mv'],
+      deltaCellMax: ['deltaCellMax', 'delta_cell_max', 'maxDeltaCell', 'max_delta_cell']
+    };
+
+    function setDiagnosticData(values) {
+      if (!values || typeof values !== 'object') return;
+      const payload = values.diagnostic && typeof values.diagnostic === 'object' ? values.diagnostic : values;
+      Object.entries(diagnosticFieldAliases).forEach(([stateKey, aliases]) => {
+        const field = aliases.find(alias => Object.prototype.hasOwnProperty.call(payload, alias));
+        if (!field) return;
+        const raw = payload[field];
+        if (raw === null) {
+          bmsState.diagnostic[stateKey] = null;
+          return;
+        }
+        const parsed = toFiniteNumber(raw);
+        if (parsed !== null) bmsState.diagnostic[stateKey] = parsed;
+      });
+      renderDiagnosticTable();
+    }
+
+    function getDiagnosticData() {
+      return {
+        ...bmsState.diagnostic,
+        cell1View: bmsState.diagnosticCellView.cell1,
+        cell2View: bmsState.diagnosticCellView.cell2
+      };
+    }
+
+    const diagnosticList = document.getElementById('diagnosticList');
+    if (diagnosticList) {
+      const diagnosticRows = Array.from(diagnosticList.querySelectorAll('.diagnostic-row'));
+
+      const setDiagnosticSelection = (selectedRow) => {
+        const alreadySelected = selectedRow.classList.contains('is-selected');
+        diagnosticRows.forEach((row) => {
+          const isSelected = row === selectedRow && !alreadySelected;
+          row.classList.toggle('is-selected', isSelected);
+          row.setAttribute('aria-pressed', String(isSelected));
+        });
+      };
+
+      const handleDiagnosticActivate = (row) => {
+        setDiagnosticSelection(row);
+        const cellKey = row.dataset.toggleCell;
+        if (cellKey === '1') {
+          bmsState.diagnosticCellView.cell1 =
+            bmsState.diagnosticCellView.cell1 === 'max' ? 'min' : 'max';
+          renderDiagnosticTable();
+        } else if (cellKey === '2') {
+          bmsState.diagnosticCellView.cell2 =
+            bmsState.diagnosticCellView.cell2 === 'max' ? 'min' : 'max';
+          renderDiagnosticTable();
+        }
+      };
+
+      diagnosticList.addEventListener('click', (event) => {
+        const row = event.target.closest('.diagnostic-row');
+        if (row && diagnosticList.contains(row)) handleDiagnosticActivate(row);
+      });
+
+      diagnosticList.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const row = event.target.closest('.diagnostic-row');
+        if (!row || !diagnosticList.contains(row)) return;
+        event.preventDefault();
+        handleDiagnosticActivate(row);
+      });
+    }
+
+    // =====================================================================
+    // BACKEND / ESP32 ENDPOINTS & API BLOCK (1 BLOK TERPUSAT)
+    // =====================================================================
+    const BACKEND_CONFIG = {
+      telemetryUrl: '/api/bms',       // Endpoint HTTP GET JSON dari ESP32
+      wsUrl: '',                      // Opsional: 'ws://192.168.4.1/ws'
+      pollIntervalMs: 1000,           // Interval polling jika pakai HTTP
+      useSimulation: true             // Ubah ke false saat dihubungkan ke ESP32
+    };
+
+    window.BACKEND_CONFIG = BACKEND_CONFIG;
+    window.setMosfetStatus = setMosfetStatus;
+    window.getMosfetStatus = getMosfetStatus;
+    window.setAlarmStatus = setAlarmStatus;
+    window.getAlarmStatus = getAlarmStatus;
+    window.setDiagnosticData = setDiagnosticData;
+    window.getDiagnosticData = getDiagnosticData;
+    window.updateCircleBeatUI = updateCircleBeatUI;
+    window.updateCellBalancingUI = updateCellBalancingUI;
+    window.updateStateOfHealthUI = updateStateOfHealthUI;
+    window.updatePerformanceGaugeUI = updatePerformanceGaugeUI;
+    window.renderAlarmHexUI = renderAlarmHexUI;
+
+    // Fungsi opsional: apply 1 paket JSON lengkap dari backend ESP32
+    window.applyBmsPayload = function (data) {
+      if (!data || typeof data !== 'object') return;
+      if (data.mosfet) setMosfetStatus(data.mosfet);
+      if (data.alarm) setAlarmStatus(data.alarm);
+      if (data.diagnostic) setDiagnosticData(data.diagnostic);
+      if (data.circleBeat) updateCircleBeatUI(data.circleBeat.watt, data.circleBeat.protocol);
+      if (data.balancing) updateCellBalancingUI(data.balancing.stat, data.balancing.cell1, data.balancing.cell2);
+      if (data.soh !== undefined) updateStateOfHealthUI(data.soh);
+      Object.assign(bmsState, {
+        ...(data.soc !== undefined ? { soc: data.soc } : {}),
+        ...(data.voltage !== undefined ? { voltage: data.voltage } : {}),
+        ...(data.current !== undefined ? { current: data.current } : {}),
+        ...(data.averageCurrent !== undefined ? { averageCurrent: data.averageCurrent } : {}),
+        ...(data.dutyCycle !== undefined ? { dutyCycle: data.dutyCycle } : {}),
+        ...(data.cellVoltage1 !== undefined ? { cellVoltage1: data.cellVoltage1 } : {}),
+        ...(data.cellVoltage2 !== undefined ? { cellVoltage2: data.cellVoltage2 } : {}),
+        ...(data.cycleCount !== undefined ? { cycleCount: data.cycleCount } : {}),
+        ...(data.remainingCapacity !== undefined ? { remainingCapacity: data.remainingCapacity } : {}),
+        ...(data.fullChargeCapacity !== undefined ? { fullChargeCapacity: data.fullChargeCapacity } : {}),
+        ...(data.tempRaw !== undefined ? { tempRaw: data.tempRaw } : {}),
+        ...(data.maxError !== undefined ? { maxError: data.maxError } : {})
+      });
+      updateUI();
+    };
+    // =====================================================================
+
+    // Simulasi data lokal (otomatis nonaktif jika BACKEND_CONFIG.useSimulation = false)
+    setInterval(() => {
+      if (!BACKEND_CONFIG.useSimulation) return;
+      const cur = new Date();
+      const liveClockEl = document.getElementById('liveClock');
+      if (liveClockEl) liveClockEl.innerText = cur.toTimeString().split(' ')[0] + '.' + String(cur.getMilliseconds()).padStart(3, '0').substring(0, 2);
+
+      if (bmsState.isCharging) {
+        bmsState.soc = Math.min(100, bmsState.soc + 0.15);
+        bmsState.voltage = Math.min(16800, bmsState.voltage + Math.floor(Math.random() * 8));
+        bmsState.current = 2200 + Math.floor(Math.random() * 80);
+        bmsState.averageCurrent = 2150 + Math.floor(Math.random() * 50);
+        bmsState.cellVoltage1 = Math.min(4200, bmsState.cellVoltage1 + Math.floor(Math.random() * 3));
+        bmsState.cellVoltage2 = Math.min(4200, bmsState.cellVoltage2 + Math.floor(Math.random() * 3));
+        if (bmsState.avgTimeToFull > 2) bmsState.avgTimeToFull -= 0.1;
+      } else {
+        bmsState.soc = Math.max(5, bmsState.soc - 0.1);
+        bmsState.voltage = Math.max(14000, bmsState.voltage - Math.floor(Math.random() * 6));
+        bmsState.current = -1400 - Math.floor(Math.random() * 60);
+        bmsState.averageCurrent = -1480 - Math.floor(Math.random() * 40);
+        bmsState.cellVoltage1 = Math.max(3500, bmsState.cellVoltage1 - Math.floor(Math.random() * 2));
+        bmsState.cellVoltage2 = Math.max(3500, bmsState.cellVoltage2 - Math.floor(Math.random() * 2));
+        if (bmsState.avgTimeToEmpty > 5) bmsState.avgTimeToEmpty -= 0.1;
+      }
+
+      bmsState.remainingCapacity = Math.round(
+        Number(bmsState.fullChargeCapacity) * bmsState.soc / 100
+      );
+      bmsState.tempRaw += (Math.random() > 0.5 ? 1 : -1);
+
+      const nowStr = cur.toLocaleTimeString('id-ID', { hour12: false });
+      chartSoc.data.labels.push(nowStr);
+      chartSoc.data.datasets[0].data.push(Math.round(bmsState.soc));
+      if (chartSoc.data.labels.length > 15) {
+        chartSoc.data.labels.shift();
+        chartSoc.data.datasets[0].data.shift();
+      }
+      chartSoc.update('none');
+
+      chartCells.data.labels.push(nowStr);
+      chartCells.data.datasets[0].data.push(bmsState.cellVoltage1);
+      chartCells.data.datasets[1].data.push(bmsState.cellVoltage2);
+      if (chartCells.data.labels.length > 15) {
+        chartCells.data.labels.shift();
+        chartCells.data.datasets[0].data.shift();
+        chartCells.data.datasets[1].data.shift();
+      }
+      chartCells.update('none');
+
+      updateUI();
+    }, 1500);
+
+    updateUI();
+    updateCircleBeatUI(bmsState.circleBeatWatt, bmsState.circleBeatProtocol);
+  </script>
+
+
+</body></html>
