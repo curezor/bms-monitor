@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -24,15 +25,42 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor & Generate Android Project
+      - name: Install dependencies
         run: |
-          npm install
-          npx cap add android
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Check frontend files
+        run: |
+          if [ ! -f www/index.html ]; then
+            echo "ERROR: www/index.html tidak ditemukan"
+            exit 1
+          fi
+
+      - name: Generate Android project if needed
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+      - name: Sync Capacitor
+        run: |
           npx cap sync android
 
-      - name: Izinkan HTTP Lokal untuk ESP32
+      - name: Enable HTTP for ESP32 connection
         run: |
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+
+          if grep -q 'android:usesCleartextTraffic=' "$MANIFEST"; then
+            sed -i 's/android:usesCleartextTraffic="[^"]*"/android:usesCleartextTraffic="true"/' "$MANIFEST"
+          else
+            sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
+          fi
+
+          grep 'usesCleartextTraffic' "$MANIFEST"
 
       - name: Build Debug APK
         run: |
