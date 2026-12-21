@@ -17,12 +17,10 @@
           colors: {
             bgDark: '#080a14',
             cardDark: '#0f1325',
-            cardBorder: 'rgba(255, 255, 255, 0.08)',
             neonPink: '#ff2d78',
             neonPurple: '#a855f7',
             neonCyan: '#06b6d4',
             neonBlue: '#3b82f6',
-            neonGreen: '#10b981',
           },
           fontFamily: {
             sans: ['"Plus Jakarta Sans"', 'sans-serif'],
@@ -34,16 +32,20 @@
     }
   </script>
 <style>
+    html {
+      -webkit-overflow-scrolling: touch;
+    }
     body {
       background-color: #080a14;
       color: #e2e8f0;
       font-family: 'Plus Jakarta Sans', sans-serif;
       overflow-x: hidden;
+      touch-action: pan-y;
     }
     .card-neon {
       background: radial-gradient(120% 120% at 50% 0%, #131830 0%, #0c0f20 100%);
       border: 1px solid rgba(139, 92, 246, 0.16);
-      backdrop-filter: blur(12px);
+      contain: layout style paint;
     }
     .card-neon:hover {
       border-color: rgba(236, 72, 153, 0.28);
@@ -51,6 +53,10 @@
     .gauge-banner {
       background: linear-gradient(135deg, #1b0a3d 0%, #3d1066 45%, #b50a7c 100%);
       box-shadow: 0 10px 30px -10px rgba(181, 10, 124, 0.45);
+      contain: layout style paint;
+    }
+    .gauge-ring-transition {
+      transition: stroke-dasharray 0.6s ease-out;
     }
     ::-webkit-scrollbar {
       width: 6px;
@@ -110,45 +116,6 @@
       gap: 5px;
       min-width: 0;
     }
-    .charging-section-title {
-      color: #7a8a9f;
-      font-size: 9px;
-      line-height: 1.3;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-    }
-    .charging-limit-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 5px;
-    }
-    .charging-limit-cell {
-      min-width: 0;
-      padding: 5px 3px;
-      text-align: center;
-      border-radius: 7px;
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-    }
-    .charging-limit-label {
-      display: block;
-      color: #7a8a9f;
-      font-size: 8px;
-      line-height: 1.2;
-      font-weight: 700;
-      letter-spacing: 0.8px;
-    }
-    .charging-limit-value {
-      display: block;
-      margin-top: 3px;
-      color: #e2e8f0;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      line-height: 1.2;
-      font-weight: 700;
-      white-space: nowrap;
-    }
     .charging-data-item {
       display: flex;
       flex-direction: column;
@@ -190,15 +157,13 @@
         flex-basis: 104px;
       }
       .charging-data-container { gap: 7px; }
-      .charging-limit-grid { gap: 3px; }
-      .charging-limit-cell { padding: 4px 2px; }
-      .charging-limit-value { font-size: 9px; }
     }
 
     /* Cell balancing */
     .balancing-card {
       background: radial-gradient(120% 120% at 50% 0%, #131a34 0%, #0c1329 100%);
       border: 1px solid rgba(99, 102, 241, .18);
+      contain: layout style paint;
     }
     .balancing-header {
       display: flex;
@@ -359,7 +324,6 @@
       height: clamp(14px, 3.9vw, 22px);
       border-radius: 1.5px;
       background-color: rgba(255, 255, 255, .14);
-      transition: background-color .25s ease, box-shadow .25s ease;
     }
 
     /* Lifecycle 2x2 Grid */
@@ -380,7 +344,7 @@
       border: 1px solid rgba(255, 255, 255, .065);
       border-radius: 12px;
       background: rgba(15, 19, 37, .90);
-      transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+      transition: border-color .22s ease, box-shadow .22s ease;
     }
     .lifecycle-metric-label {
       display: block;
@@ -486,7 +450,8 @@
       font-size: 27px;
       line-height: 1;
       text-align: right;
-      filter: drop-shadow(0 0 5px rgba(56, 189, 248, .38));
+      text-shadow: 0 0 8px rgba(56, 189, 248, .42);
+      will-change: transform;
       animation: lifecycleBufferSpin 1.8s linear infinite;
     }
     @keyframes lifecycleBufferSpin {
@@ -509,7 +474,6 @@
       width: 17px;
       height: 38px;
       margin-right: 2px;
-      filter: drop-shadow(0 0 2px rgba(109, 40, 217, .18));
     }
     .temp-thermo-tube {
       position: absolute;
@@ -580,6 +544,7 @@
       align-items: center;
       justify-content: center;
       flex: 0 0 auto;
+      contain: layout style paint;
     }
     .lifecycle-circle-svg {
       display: block;
@@ -635,6 +600,7 @@
       background: linear-gradient(145deg, #172346 0%, #111d3d 56%, #101a36 100%);
       border: 1px solid rgba(82, 116, 185, 0.26);
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255,255,255,0.025);
+      contain: layout style paint;
     }
     .diagnostic-header {
       display: flex;
@@ -820,7 +786,8 @@
       .diagnostic-heading h3 { font-size: 10px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .diagnostic-live-square { animation: none !important; }
+      .diagnostic-live-square,
+      .diagnostic-bars > .diagnostic-bar-blink { animation: none !important; }
     }
 
     /* =====================================================================
@@ -854,7 +821,6 @@
       color: transparent;
       -webkit-background-clip: text;
       background-clip: text;
-      transition: filter .25s ease;
     }
 
     .alarm-hex-title.blue {
@@ -876,7 +842,6 @@
       width: 100%;
       min-width: 0;
       filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .20));
-      transition: filter .25s ease;
     }
 
     .charge-mode-wrap.is-alert {
@@ -885,12 +850,8 @@
     }
 
     @keyframes hexRedGlow {
-      0%, 100% {
-        filter: drop-shadow(0 0 8px rgba(255, 45, 65, .65)) drop-shadow(0 0 18px rgba(255, 45, 65, .30));
-      }
-      50% {
-        filter: drop-shadow(0 0 14px rgba(255, 45, 65, .95)) drop-shadow(0 0 28px rgba(255, 45, 65, .55));
-      }
+      0%, 100% { opacity: 1; }
+      50% { opacity: .78; }
     }
 
     .charge-mode-hex {
@@ -1103,6 +1064,11 @@
     .allow-toggle.is-not-allowed {
       color: #ff4d5a;
     }
+    .pchg-fet-status { color: rgba(255,255,255,.72); }
+    .pchg-fet-status.is-active {
+      color: #ffffff;
+      text-shadow: 0 0 7px rgba(233, 213, 255, .42);
+    }
 
     .fet-card {
       position: relative;
@@ -1114,7 +1080,8 @@
       outline: none;
       box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
       cursor: default;
-      transition: background 0.28s ease, box-shadow 0.28s ease;
+      contain: layout style paint;
+      transition: background 0.28s ease;
     }
 
     .fet-card-charge {
@@ -1273,15 +1240,6 @@
       box-shadow: none;
     }
 
-    @keyframes fetCardNudge {
-      0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-4px); }
-      40% { transform: translateX(4px); }
-      60% { transform: translateX(-3px); }
-      80% { transform: translateX(3px); }
-    }
-    .animate-nudge { animation: fetCardNudge 0.32s ease-in-out; }
-
     .fet-pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .fet-pair-grid .fet-card { min-width: 0; min-height: 138px; padding: 12px 10px; }
     .fet-pair-grid .fet-card h2 { font-size: clamp(10px, 2.7vw, 13px); }
@@ -1317,7 +1275,7 @@
 
         <div class="relative z-[2] flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-7 h-7 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
+            <span class="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M13.25 2L4.75 13.5H11.15L10.25 22L19.25 10.5H12.85L13.25 2Z" />
               </svg>
@@ -1338,10 +1296,14 @@
           </span>
         </div>
 
-        <div class="relative z-[2] flex items-center justify-between gap-2">
+        <div class="relative z-[2] flex items-center justify-between gap-2 flex-wrap">
           <div class="xchg-row inline-flex items-baseline gap-1 text-[9px] sm:text-[11px]">
             <span class="font-medium text-white/75 tracking-wide">XCHG:</span>
-            <span id="btnChargeAllow" class="allow-toggle font-semibold" aria-label="XCHG permission">Allowed</span>
+            <span id="btnChargeAllow" class="allow-toggle font-semibold" aria-label="Charging disable status">Allowed</span>
+          </div>
+          <div class="xchg-row inline-flex items-baseline gap-1 text-[9px] sm:text-[11px]">
+            <span class="font-medium text-white/75 tracking-wide">PCHG:</span>
+            <span id="pchgFetStatus" class="pchg-fet-status font-semibold">OFF</span>
           </div>
         </div>
       </section>
@@ -1357,7 +1319,7 @@
 
         <div class="relative z-[2] flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-7 h-7 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
+            <span class="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M13 3L5.5 13H11L10 21L18.5 11H13V3Z" />
                 <path d="M17 17L21 21" />
@@ -1382,8 +1344,8 @@
 
         <div class="relative z-[2] flex items-center justify-between gap-2">
           <div class="xchg-row inline-flex items-baseline gap-1 text-[9px] sm:text-[11px]">
-            <span class="font-medium text-white/75 tracking-wide">XDHG:</span>
-            <span id="btnDischargeAllow" class="allow-toggle font-semibold" aria-label="XDHG permission">Allowed</span>
+            <span class="font-medium text-white/75 tracking-wide">XDSG:</span>
+            <span id="btnDischargeAllow" class="allow-toggle font-semibold" aria-label="Discharging disable status">Allowed</span>
           </div>
         </div>
       </section>
@@ -1395,8 +1357,13 @@
 <div class="flex justify-between items-start mb-1">
 <div>
 <span class="text-[11px] font-mono tracking-wider uppercase text-purple-400 flex items-center gap-1.5 font-semibold">
-<span class="w-2 h-2 rounded-full bg-neonPink"></span> State of Charge
-          </span>
+<svg class="inline-block w-[1.25em] h-[1.25em] text-purple-400 shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="16" y="64" width="200" height="128" rx="16"/>
+  <line x1="244" y1="96" x2="244" y2="160"/>
+  <polyline points="116 168 132 128 100 128 116 88"/>
+</svg>
+State of Charge
+</span>
 <div class="flex items-baseline gap-2 mt-1">
 <h2 class="text-3xl font-extrabold font-mono text-white tracking-tight" id="socValueDisplay">88%</h2>
 <span class="text-xs font-mono text-emerald-400 flex items-center" id="socDelta">▲ +0.4%/m</span>
@@ -1414,9 +1381,9 @@
 <canvas id="chartSocCurve"></canvas>
 </div>
 <div class="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-400 pt-2 border-t border-white/5 mt-1">
-<span>Mode: <b class="font-bold text-emerald-300" id="socModeState">Discharge</b></span>
-<span>Min: <b class="text-slate-300" id="socMin">64%</b></span>
-<span>Max: <b class="text-slate-300" id="socMax">98%</b></span>
+<span>State: <b class="font-bold text-purple-200" id="socModeState">Unknown</b></span>
+<span>Min: <b class="text-slate-300" id="socMin">82%</b></span>
+<span>Max: <b class="text-slate-300" id="socMax">89%</b></span>
 <span>Error: <b class="text-amber-300" id="socMaxError">--</b></span>
 </div>
 </section>
@@ -1436,8 +1403,8 @@
 </div>
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 py-2 my-auto">
 <div class="flex flex-col items-center">
-<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform hover:scale-105 transition-all">
-<svg class="w-full h-full" viewbox="0 0 36 36">
+<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2">
+<svg class="w-full h-full" viewBox="0 0 36 36">
 <defs>
   <linearGradient id="gauge1Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
     <stop offset="0%" stop-color="#06b6d4" stop-opacity="1"/>
@@ -1446,7 +1413,7 @@
   </linearGradient>
 </defs>
 <path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
-<path class="text-cyan-500 transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" id="gauge1Circle" stroke="url(#gauge1Gradient)" stroke-dasharray="72, 100" stroke-linecap="round" stroke-width="3.8"></path>
+<path class="text-cyan-500 gauge-ring-transition" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" id="gauge1Circle" stroke="url(#gauge1Gradient)" stroke-dasharray="90.2, 100" stroke-linecap="round" stroke-width="3.8"></path>
 </svg>
 <div class="absolute inset-0 flex items-center justify-center text-center">
 <span class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge1Val">16240</span>
@@ -1463,8 +1430,8 @@
   aria-label="CURRENT. Klik untuk menampilkan Average Current."
   title="Ketuk untuk berganti antara Current dan Average Current"
 >
-  <span class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform transition-all duration-200 group-hover:scale-105">
-    <svg class="w-full h-full" viewbox="0 0 36 36" aria-hidden="true">
+  <span class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2">
+    <svg class="w-full h-full" viewBox="0 0 36 36" aria-hidden="true">
       <defs>
         <linearGradient id="gauge2Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stop-color="#a855f7" stop-opacity="1"/>
@@ -1473,7 +1440,7 @@
         </linearGradient>
       </defs>
       <path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
-      <path id="gauge2Circle" class="transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge2Gradient)" stroke-dasharray="47.3, 100" stroke-linecap="round" stroke-width="3.8"></path>
+      <path id="gauge2Circle" class="gauge-ring-transition" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge2Gradient)" stroke-dasharray="47.3, 100" stroke-linecap="round" stroke-width="3.8"></path>
     </svg>
     <span class="absolute inset-0 flex items-center justify-center text-center">
       <span class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge2Val">1420</span>
@@ -1483,8 +1450,8 @@
   <span class="text-[9px] font-mono text-pink-200/80" id="gauge2Unit">mA</span>
 </button>
 <div class="flex flex-col items-center">
-<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform hover:scale-105 transition-all">
-<svg class="w-full h-full" viewbox="0 0 36 36">
+<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2">
+<svg class="w-full h-full" viewBox="0 0 36 36">
 <defs>
   <linearGradient id="gauge3Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
     <stop offset="0%" stop-color="#06b6d4" stop-opacity="1"/>
@@ -1493,7 +1460,7 @@
   </linearGradient>
 </defs>
 <path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
-<path id="gauge3Circle" class="text-cyan-500 transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge3Gradient)" stroke-dasharray="23, 100" stroke-linecap="round" stroke-width="3.8"></path>
+<path id="gauge3Circle" class="text-cyan-500 gauge-ring-transition" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge3Gradient)" stroke-dasharray="23, 100" stroke-linecap="round" stroke-width="3.8"></path>
 </svg>
 <div class="absolute inset-0 flex items-center justify-center text-center">
 <span class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge3Val">23</span>
@@ -1503,8 +1470,8 @@
 <span class="text-[9px] font-mono text-pink-200/80" id="gauge3Unit">W</span>
 </div>
 <div class="flex flex-col items-center">
-<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2 transform hover:scale-105 transition-all">
-<svg class="w-full h-full" viewbox="0 0 36 36">
+<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2">
+<svg class="w-full h-full" viewBox="0 0 36 36">
 <defs>
   <linearGradient id="gauge4Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
     <stop offset="0%" stop-color="#ec4899" stop-opacity="1"/>
@@ -1513,10 +1480,10 @@
   </linearGradient>
 </defs>
 <path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
-<path id="gauge4Circle" class="text-pink-500 transition-all duration-700 ease-out" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge4Gradient)" stroke-dasharray="23, 100" stroke-linecap="round" stroke-width="3.8"></path>
+<path id="gauge4Circle" class="text-pink-500 gauge-ring-transition" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge4Gradient)" stroke-dasharray="0, 100" stroke-linecap="round" stroke-width="3.8"></path>
 </svg>
 <div class="absolute inset-0 flex items-center justify-center text-center">
-<span class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge4Val">23</span>
+<span class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge4Val">0</span>
 </div>
 </div>
 <span class="mt-2.5 text-xs sm:text-sm font-extrabold tracking-wider text-white uppercase drop-shadow">DUTY CYCLE</span>
@@ -1578,7 +1545,7 @@
   </div>
 </div>
 <div class="flex-none flex items-center justify-center">
-<div class="lifecycle-circle-beat" id="lifecycleCircleBeat" role="img" aria-label="Charging power: 12 watt, Q.C 3.0">
+<div class="lifecycle-circle-beat" id="lifecycleCircleBeat" role="img" aria-label="Charging power: 0 watt, Q.C 3.0">
   <svg class="lifecycle-circle-svg" viewBox="0 0 500 500" id="lifecycleCircleSvg" aria-hidden="true">
     <defs>
       <linearGradient id="lifecycleCircleRingGradient" x1="75%" y1="10%" x2="25%" y2="90%">
@@ -1591,21 +1558,17 @@
         <stop offset="72%" stop-color="#3289eb" />
         <stop offset="100%" stop-color="#8be7ff" />
       </radialGradient>
-      <filter id="lifecycleCircleBlueGlow" x="-30%" y="-30%" width="160%" height="160%">
-        <feGaussianBlur stdDeviation="5" result="blur" />
-        <feMerge>
-          <feMergeNode in="blur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
     </defs>
     <g id="lifecycleCircleInnerTicks"></g>
     <g id="lifecycleCircleOuterBars"></g>
-    <circle cx="250" cy="250" r="96" fill="none" stroke="url(#lifecycleCircleRingGradient)" stroke-width="6.5" filter="url(#lifecycleCircleBlueGlow)" />
+    <!-- Soft layered ring glow: tampilan tetap sama tanpa SVG blur filter. -->
+    <circle cx="250" cy="250" r="96" fill="none" stroke="url(#lifecycleCircleRingGradient)" stroke-width="15" stroke-opacity="0.16" />
+    <circle cx="250" cy="250" r="96" fill="none" stroke="url(#lifecycleCircleRingGradient)" stroke-width="10" stroke-opacity="0.30" />
+    <circle cx="250" cy="250" r="96" fill="none" stroke="url(#lifecycleCircleRingGradient)" stroke-width="6.5" />
   </svg>
   <div class="lifecycle-circle-center">
     <div class="lifecycle-circle-reading">
-      <span id="lifecycleCircleWatt">12</span>
+      <span id="lifecycleCircleWatt">0</span>
     </div>
     <div class="lifecycle-circle-protocol" id="lifecycleCircleProtocol">Q.C 3.0</div>
   </div>
@@ -1617,10 +1580,9 @@
 <section class="card-neon rounded-2xl p-4 shadow-xl">
   <div class="flex items-center justify-between pb-2 mb-3 border-b border-white/10">
     <div class="flex items-center gap-2">
+      <!-- Ikon Petir ⚡︎ (Inline SVG monokrom agar tidak berubah jadi emoji di Android) -->
       <svg class="inline-block w-[1em] h-[1em] text-purple-400 shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="16" y="64" width="200" height="128" rx="16"/>
-        <line x1="244" y1="96" x2="244" y2="160"/>
-        <polyline points="116 168 132 128 100 128 116 88"/>
+        <polygon points="160 16 48 144 128 144 96 240 208 112 128 112 160 16"/>
       </svg>
       <span class="text-xs font-bold text-slate-200 uppercase tracking-wider">Recommended Charging</span>
     </div>
@@ -1673,7 +1635,13 @@
 <div>
 <div class="flex justify-between items-start mb-2">
 <div>
-<span class="text-xs font-bold text-slate-200 uppercase tracking-wide block">INDIVIDUAL CELL VOLTAGE</span>
+<span class="text-xs font-bold text-slate-200 uppercase tracking-wide flex items-center gap-2">
+  <!-- Ikon Gelombang ⏦ (AC Current / Voltage Wave inline SVG) -->
+  <svg class="inline-block w-[1.15em] h-[1.15em] text-purple-400 shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M24,128 C52,44 104,44 128,128 C152,212 204,212 232,128"/>
+  </svg>
+  <span>INDIVIDUAL CELL VOLTAGE</span>
+</span>
 <span class="text-[10px] font-mono text-slate-400">Cell 1 Voltage vs Cell 2 Voltage</span>
 </div>
 <span class="px-2 py-0.5 rounded bg-blue-500/20 border border-blue-500/30 text-blue-300 text-[10px] font-mono">
@@ -1712,17 +1680,17 @@
       </svg>
       <span class="balancing-title">Cell Balancing</span>
     </div>
-    <span class="balancing-status cell1-active" id="balanceStatusBadge">BALANCING: CELL 1</span>
+    <span class="balancing-status" id="balanceStatusBadge">BALANCING: IDLE</span>
   </div>
 
   <div class="balancing-labels">
-    <span class="balancing-cell-label cell1 active" id="cell1BalancingLabel">Cell 1: 100.0 mAh</span>
-    <span class="balancing-cell-label cell2" id="cell2BalancingLabel">Cell 2: 20.0 mAh</span>
+    <span class="balancing-cell-label cell1" id="cell1BalancingLabel">Cell 1: 0.00 mAh</span>
+    <span class="balancing-cell-label cell2" id="cell2BalancingLabel">Cell 2: 0.00 mAh</span>
   </div>
 
-  <div class="balancing-bar-track" id="cellBalancingBarTrack" role="img" aria-label="Cell 1 membuang 100 mAh dan Cell 2 membuang 20 mAh">
-    <span class="balancing-bar cell1 active" id="bar-cell1" style="width:83.3333%"></span>
-    <span class="balancing-bar cell2" id="bar-cell2" style="width:16.6667%"></span>
+  <div class="balancing-bar-track" id="cellBalancingBarTrack" role="img" aria-label="Akumulasi balancing dihitung secara lokal">
+    <span class="balancing-bar cell1" id="bar-cell1" style="width:0%"></span>
+    <span class="balancing-bar cell2" id="bar-cell2" style="width:0%"></span>
   </div>
 
   <div class="balancing-footnote">
@@ -1776,16 +1744,16 @@
 <section id="diagnosticPanel" class="lg:col-span-12 diagnostic-panel rounded-2xl p-4 shadow-xl">
   <div class="diagnostic-header">
     <div class="diagnostic-heading">
-      <span class="diagnostic-live-square" aria-hidden="true"></span>
+      <span class="diagnostic-live-square" id="diagnosticLiveSquare" aria-hidden="true"></span>
       <div>
         <h3>BQ4050 DIAGNOSTIC STATUS</h3>
         <p>LIVE TELEMETRY · LIFETIME &amp; EXTREMES MONITOR</p>
       </div>
     </div>
     <div class="diagnostic-meta">
-      <span>COMM <b class="ok">SMBus 100 kHz OK</b></span>
+      <span>COMM <b class="ok" id="commStatusText">WS ESP32 STANDBY</b></span>
       <span>•</span>
-      <span>1,000 ms</span>
+      <span id="commPollText">500 ms WS</span>
     </div>
   </div>
   <div class="diagnostic-list" id="diagnosticList">
@@ -1826,58 +1794,33 @@
     </div>
   </div>
   <div class="diagnostic-footer">
-    <span><i class="diagnostic-stream-dot"></i>DIAGNOSTIC STREAM ACTIVE</span>
+    <span><i class="diagnostic-stream-dot"></i><span id="diagnosticStreamLabel">WAITING FOR ESP32 TELEMETRY</span></span>
     <span>7 PARAMETERS</span>
   </div>
 </section>
 </main>
 <script>
-    const bmsState = {
-      isCharging: false,
-      chgFet: true,
-      dhgFet: true,
-      xchg: true,
-      xdhg: true,
-      soc: 88,
-      voltage: 16240,
-      current: -1420,
-      averageCurrent: -1500,
-      currentGaugeShowsAverage: false,
-      dutyCycle: 23,
-      cellVoltage1: 4062,
-      cellVoltage2: 4058,
-      balance_stat: 1,
-      cell1_balancing_mAh: 100,
-      cell2_balancing_mAh: 20,
-      cycleCount: 738,
-      remainingCapacity: 4400,
-      fullChargeCapacity: 5000,
-      soh: 86,
-      avgTimeToFull: null,
-      avgTimeToEmpty: 287,
-      tempRaw: 3025,
-      circleBeatWatt: 12,
-      circleBeatProtocol: 0,
-      maxError: null,
-      alarm: {
-        ss: 0, // Safety Status (1 bit)
-        pf: 0  // Permanent Failure (1 bit)
-      },
-      diagnostic: {
-        maxChgMa: 2450,
-        maxDhgMa: -2680,
-        maxTempCell: 31.8,
-        minTempCell: 24.6,
-        cell1Max: 4185,
-        cell1Min: 3640,
-        cell2Max: 4180,
-        cell2Min: 3628,
-        deltaCellMax: 18
-      },
-      diagnosticCellView: {
-        cell1: 'max',
-        cell2: 'max'
-      }
+    // =====================================================================
+    // KONFIGURASI BACKEND ESP32 & MODE MOCK STATIS (1 BLOK TERPUSAT)
+    // =====================================================================
+    const BACKEND_CONFIG = {
+      // false = otomatis terhubung ke WebSocket ESP32 (/ws).
+      // true  = tampilkan angka & grafik statis offline tanpa koneksi ESP32.
+      useMockData: false,
+
+      // Endpoint tunggal WebSocket backend ESP32 (tanpa HTTP /api/bms atau /api/lifetime).
+      wsUrl: 'ws://192.168.4.1/ws',
+
+      // Default label header commPollText; otomatis menyesuaikan sampling_ms dari backend
+      // (mis. 300 ms pada backend v3 atau 500 ms pada backend v4).
+      p1IntervalMs: 500,
+
+      // Set true jika data hanya disuntik dari Android Native (Kotlin/Java) lewat
+      // webView.evaluateJavascript("window.applyBmsPayload({...})", null).
+      useNativeBridgeOnly: false,
+
+      // Perintah on-demand Lifetime Data Block 1 (dikirim 1x per koneksi WS saat scroll ke bawah).
+      lifetimeRequestPayload: { cmd: 'get_lifetime' }
     };
 
     const GAUGE_SCALE = {
@@ -1893,6 +1836,278 @@
       }
     };
 
+    // Data statis sementara saat BACKEND_CONFIG.useMockData = true
+    const MOCK_STATIC_STATE = {
+      isCharging: false,
+      chgFet: true,
+      dhgFet: true,
+      xchg: false,
+      xdhg: false,
+      pchgFet: false,
+      soc: 88,
+      socDelta: '▲ +0.4%/m',
+      voltage: 16240,
+      current: -1420,
+      averageCurrent: -1500,
+      dutyCycle: 0,
+      cellVoltage1: 4062,
+      cellVoltage2: 4058,
+      cbActive: true,
+      balance_stat: 1,
+      cycleCount: 738,
+      remainingCapacity: 4400,
+      fullChargeCapacity: 5000,
+      soh: 86,
+      avgTimeToFull: null,
+      avgTimeToEmpty: 287,
+      tempRaw: 3025, // 29.3 °C (0.1 Kelvin)
+      circleBeatWatt: 12,
+      circleBeatProtocol: 0,
+      maxError: null,
+      recommendedCharging: {
+        voltage: 8.4,
+        current: 5.0,
+        power: 42
+      },
+      alarm: {
+        ss: 0,
+        pf: 0
+      },
+      diagnostic: {
+        maxChgMa: 2450,
+        maxDhgMa: -2680,
+        maxTempCell: 31.8,
+        minTempCell: 24.6,
+        cell1Max: 4185,
+        cell1Min: 3640,
+        cell2Max: 4180,
+        cell2Min: 3628,
+        deltaCellMax: 18
+      }
+    };
+
+    const MOCK_STATIC_CHART = {
+      labels: ['10:00:00', '10:00:03', '10:00:06', '10:00:09', '10:00:12', '10:00:15', '10:00:18', '10:00:21', '10:00:24', '10:00:27', '10:00:30', '10:00:33', '10:00:36'],
+      soc:    [84, 86, 89, 88, 85, 82, 83, 86, 89, 88, 86, 87, 88],
+      cell1:  [4052, 4056, 4060, 4058, 4055, 4059, 4063, 4061, 4057, 4060, 4064, 4061, 4062],
+      cell2:  [4048, 4051, 4055, 4054, 4050, 4054, 4059, 4057, 4053, 4056, 4059, 4057, 4058]
+    };
+
+    function createEmptyState() {
+      return {
+        isCharging: false,
+        chgFet: false,
+        dhgFet: false,
+        pchgFet: false,
+        xchg: false,
+        xdhg: false,
+        cbActive: false,
+        soc: null,
+        socDelta: '--',
+        voltage: null,
+        current: null,
+        averageCurrent: null,
+        currentGaugeShowsAverage: false,
+        dutyCycle: 0,
+        cellVoltage1: null,
+        cellVoltage2: null,
+        balance_stat: 0,
+        cell1_balancing_mAh: 0,
+        cell2_balancing_mAh: 0,
+        cycleCount: null,
+        remainingCapacity: null,
+        fullChargeCapacity: null,
+        soh: null,
+        avgTimeToFull: null,
+        avgTimeToEmpty: null,
+        tempRaw: null,
+        circleBeatWatt: 0,
+        circleBeatProtocol: 0, // Q.C 3.0 (tetap)
+        maxError: null,
+        recommendedCharging: {
+          voltage: null,
+          current: null,
+          power: null
+        },
+        alarm: {
+          ss: 0,
+          pf: 0
+        },
+        diagnostic: {
+          maxChgMa: null,
+          maxDhgMa: null,
+          maxTempCell: null,
+          minTempCell: null,
+          cell1Max: null,
+          cell1Min: null,
+          cell2Max: null,
+          cell2Min: null,
+          deltaCellMax: null
+        },
+        diagnosticCellView: {
+          cell1: 'max',
+          cell2: 'max'
+        }
+      };
+    }
+
+    function createInitialState(useMock) {
+      if (!useMock) return createEmptyState();
+      return {
+        ...MOCK_STATIC_STATE,
+        currentGaugeShowsAverage: false,
+        recommendedCharging: { ...MOCK_STATIC_STATE.recommendedCharging },
+        alarm: { ...MOCK_STATIC_STATE.alarm },
+        diagnostic: { ...MOCK_STATIC_STATE.diagnostic },
+        diagnosticCellView: { cell1: 'max', cell2: 'max' }
+      };
+    }
+
+    let bmsState = createInitialState(BACKEND_CONFIG.useMockData);
+
+    // Frontend-only battery inference + coulomb counting berbasis timestamp MCU terpisah per sel (Opsi B).
+    const I_THRESH_MA = 10;             // Deadband arus untuk mencegah status Idle berkedip.
+    const MAX_DT_MS = 15000;            // Abaikan delta besar setelah reboot / koneksi terputus.
+    const CB_STATUS_TIMEOUT_MS = 15000; // Status CB dianggap stale bila 15 detik tidak ada bacaan valid.
+    const USE_FAST_BS_PROTECT = true;   // Deteksi cepat OCA / OTA dari BatteryStatus() SBS 0x16.
+    // Topologi pasif balancer BQ4050 (tanpa pin VC0), belum termasuk RDS(on) FET internal:
+    // Sel 1: VC1 -> R1 (100 ohm) -> FET internal -> VSS/GND
+    // Sel 2: VC2 -> R2 (100 ohm) -> FET internal -> VC1 -> R1 (100 ohm) -> Sel 2(-)
+    const R_BAL_CELL1_OHM = 100;
+    const R_BAL_CELL2_OHM = 200;
+    const BS_OCA_MASK = 0x8000;         // BatteryStatus bit 15.
+    const BS_OTA_MASK = 0x1000;         // BatteryStatus bit 12.
+    // Dinaikkan ke .v2 agar akumulasi lama (basis 200 ohm sel 1) tidak tercampur.
+    const CELL_BALANCE_STORAGE_KEY = 'bq4050.cellBalanceCoulomb.v2';
+    const batteryRuntime = {
+      op: { hasValue: false, ok: false, pf: 0, ss: 0, pchgFet: 0, cb: 0, xchg: 0, xdsg: 0, chgFet: 0, dsgFet: 0 },
+      currentMa: toFiniteNumber(bmsState.current) ?? 0,
+      currentHasValue: toFiniteNumber(bmsState.current) !== null,
+      currentOk: toFiniteNumber(bmsState.current) !== null,
+      batteryStatus: 0,
+      batteryStatusOk: false,
+      batteryState: 'Unknown',
+      lastBalSession: null, // Sinkron dengan field bal_session backend v4 (rising edge cb: 0 -> 1).
+      cbLastValidAtMs: null,
+      cbStatusStale: false,
+      dtTracker: { c1: null, c2: null }, // Independen: c1 = cell1_ts_ms, c2 = cell2_ts_ms.
+      wallTracker: { c1: null, c2: null }, // Monotonic clock untuk fallback timestamp MCU yang tertahan.
+      wallFallback: { c1: false, c2: false }
+    };
+    let cbStatusTimeoutId = null;
+
+    function loadCellBalanceTotals() {
+      const fallback = { cell1: 0, cell2: 0 };
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(CELL_BALANCE_STORAGE_KEY) || '{}');
+        const cell1 = Number(saved.cell1);
+        const cell2 = Number(saved.cell2);
+        return {
+          cell1: Number.isFinite(cell1) && cell1 >= 0 ? cell1 : 0,
+          cell2: Number.isFinite(cell2) && cell2 >= 0 ? cell2 : 0
+        };
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function persistCellBalanceTotals() {
+      try {
+        window.localStorage.setItem(CELL_BALANCE_STORAGE_KEY, JSON.stringify({
+          cell1: bmsState.cell1_balancing_mAh,
+          cell2: bmsState.cell2_balancing_mAh,
+          updatedAt: Date.now(),
+          resistanceOhms: {
+            cell1: R_BAL_CELL1_OHM,
+            cell2: R_BAL_CELL2_OHM
+          }
+        }));
+      } catch (_) {
+        // WebView dengan storage dibatasi tetap berjalan menggunakan nilai di memori.
+      }
+    }
+
+    function restoreCellBalanceTotals() {
+      const totals = loadCellBalanceTotals();
+      bmsState.cell1_balancing_mAh = totals.cell1;
+      bmsState.cell2_balancing_mAh = totals.cell2;
+    }
+
+    function resetDtTracker() {
+      batteryRuntime.dtTracker.c1 = null;
+      batteryRuntime.dtTracker.c2 = null;
+      batteryRuntime.wallTracker.c1 = null;
+      batteryRuntime.wallTracker.c2 = null;
+      batteryRuntime.wallFallback.c1 = false;
+      batteryRuntime.wallFallback.c2 = false;
+    }
+
+    function clearCbStatusTimeout() {
+      if (cbStatusTimeoutId !== null) {
+        clearTimeout(cbStatusTimeoutId);
+        cbStatusTimeoutId = null;
+      }
+    }
+
+    function expireCbStatusIfStale() {
+      if (batteryRuntime.cbLastValidAtMs === null || batteryRuntime.cbStatusStale) return false;
+      const ageMs = Date.now() - batteryRuntime.cbLastValidAtMs;
+      if (ageMs < CB_STATUS_TIMEOUT_MS) {
+        cbStatusTimeoutId = setTimeout(expireCbStatusIfStale, CB_STATUS_TIMEOUT_MS - ageMs);
+        return false;
+      }
+
+      // Jangan menganggap nilai nol dari pembacaan gagal sebagai CB OFF.
+      // Status dibuat tidak diketahui dan estimasi mAh dihentikan sampai ada bacaan valid baru.
+      batteryRuntime.cbStatusStale = true;
+      bmsState.cbActive = false;
+      bmsState.balance_stat = 0;
+      resetDtTracker();
+      updateCellBalancingCard();
+      return true;
+    }
+
+    function markCbStatusValid(bit) {
+      if (bit !== 0 && bit !== 1) return false;
+      batteryRuntime.cbLastValidAtMs = Date.now();
+      batteryRuntime.cbStatusStale = false;
+      clearCbStatusTimeout();
+      cbStatusTimeoutId = setTimeout(expireCbStatusIfStale, CB_STATUS_TIMEOUT_MS);
+      return true;
+    }
+
+    function resetBatteryRuntimeForMode() {
+      clearCbStatusTimeout();
+      batteryRuntime.cbLastValidAtMs = null;
+      batteryRuntime.cbStatusStale = false;
+      batteryRuntime.op = {
+        hasValue: false, ok: false,
+        pf: Number(bmsState.alarm && bmsState.alarm.pf) || 0,
+        ss: Number(bmsState.alarm && bmsState.alarm.ss) || 0,
+        pchgFet: bmsState.pchgFet ? 1 : 0,
+        cb: bmsState.cbActive ? 1 : 0,
+        xchg: bmsState.xchg ? 1 : 0,
+        xdsg: bmsState.xdhg ? 1 : 0,
+        chgFet: bmsState.chgFet ? 1 : 0,
+        dsgFet: bmsState.dhgFet ? 1 : 0
+      };
+      const initialCurrent = toFiniteNumber(bmsState.current);
+      batteryRuntime.currentMa = initialCurrent ?? 0;
+      batteryRuntime.currentHasValue = initialCurrent !== null;
+      batteryRuntime.currentOk = initialCurrent !== null;
+      batteryRuntime.batteryStatus = 0;
+      batteryRuntime.batteryStatusOk = false;
+      batteryRuntime.batteryState = 'Unknown';
+      batteryRuntime.lastBalSession = null;
+      resetDtTracker();
+    }
+
+    restoreCellBalanceTotals();
+    resetBatteryRuntimeForMode();
+
+    // =====================================================================
+    // MOSFET STATUS CARDS
+    // =====================================================================
     const mosfetChannels = {
       charge: {
         card: document.getElementById('cardCharge'),
@@ -1914,7 +2129,8 @@
       const channel = mosfetChannels[key];
       if (!channel || !channel.card) return;
 
-      const isAllowed = bmsState[channel.allowKey] === true;
+      // OperationStatus: XCHG/XDSG = 1 berarti jalur dinonaktifkan.
+      const isAllowed = bmsState[channel.allowKey] !== true;
       const isFetOn = bmsState[channel.fetKey] === true;
       const effectiveActive = isAllowed && isFetOn;
 
@@ -1930,6 +2146,12 @@
     function renderMosfetCards() {
       renderMosfetChannel('charge');
       renderMosfetChannel('discharge');
+      const pchgEl = document.getElementById('pchgFetStatus');
+      if (pchgEl) {
+        const active = bmsState.pchgFet === true;
+        pchgEl.textContent = active ? 'ON' : 'OFF';
+        pchgEl.classList.toggle('is-active', active);
+      }
     }
 
     function normalizeMosfetFlag(value) {
@@ -1943,10 +2165,11 @@
     }
 
     const mosfetFieldAliases = {
-      chgFet: ['chgFet', 'chg_fet', 'CHG_FET'],
-      dhgFet: ['dhgFet', 'dhg_fet', 'DHG_FET'],
-      xchg: ['xchg', 'XCHG'],
-      xdhg: ['xdhg', 'XDHG'],
+      chgFet: ['chgFet', 'chg_fet', 'CHG_FET', 'CHG FET', 'CHG'],
+      dhgFet: ['dsgFet', 'dsg_fet', 'DSG_FET', 'DSG FET', 'DSG', 'dhgFet', 'dhg_fet', 'DHG_FET'],
+      pchgFet: ['pchgFet', 'pchg_fet', 'PCHG_FET', 'PCHG FET', 'PCHG'],
+      xchg: ['xchg', 'XCHG', 'X CHG', 'X-CHG'],
+      xdhg: ['xdsg', 'x_dsg', 'XDSG', 'X DSG', 'X-DSG', 'xdhg', 'XDHG', 'X DHG'],
     };
 
     function setMosfetStatus(values) {
@@ -1966,18 +2189,108 @@
     function getMosfetStatus() {
       return {
         CHG_FET: bmsState.chgFet,
-        DHG_FET: bmsState.dhgFet,
+        DSG_FET: bmsState.dhgFet,
+        PCHG_FET: bmsState.pchgFet,
         XCHG: bmsState.xchg,
-        XDHG: bmsState.xdhg,
+        XDSG: bmsState.xdhg,
       };
     }
 
-    try {
-      renderMosfetCards();
-    } catch (err) {
-      console.error('Gagal menginisialisasi status MOSFET:', err);
+    function parseOperationStatusRegister(value) {
+      if (typeof value === 'number' && Number.isFinite(value)) return value >>> 0;
+      if (typeof value !== 'string') return null;
+      const text = value.trim();
+      if (!text) return null;
+      const parsed = /^0x[0-9a-f]+$/i.test(text) ? Number.parseInt(text, 16) :
+        (/^\d+$/.test(text) ? Number.parseInt(text, 10) : NaN);
+      return Number.isFinite(parsed) ? parsed >>> 0 : null;
     }
 
+    function syncBatteryOperationRuntime(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      if (Object.prototype.hasOwnProperty.call(payload, 'has_value')) batteryRuntime.op.hasValue = Boolean(payload.has_value);
+      else if (Object.prototype.hasOwnProperty.call(payload, 'hasValue')) batteryRuntime.op.hasValue = Boolean(payload.hasValue);
+      if (Object.prototype.hasOwnProperty.call(payload, 'ok')) batteryRuntime.op.ok = Boolean(payload.ok);
+
+      const aliases = {
+        pf: ['pf', 'PF'],
+        ss: ['ss', 'SS'],
+        pchgFet: ['pchg_fet', 'pchgFet', 'PCHG_FET', 'PCHG FET', 'PCHG'],
+        cb: ['cb', 'CB', 'cellBalancing', 'cell_balancing', 'balancingActive'],
+        xchg: ['xchg', 'XCHG'],
+        xdsg: ['xdsg', 'x_dsg', 'XDSG', 'xdhg', 'XDHG'],
+        chgFet: ['chg_fet', 'chgFet', 'CHG_FET', 'CHG FET', 'CHG'],
+        dsgFet: ['dsg_fet', 'dsgFet', 'DSG_FET', 'DSG FET', 'DSG', 'dhgFet', 'dhg_fet']
+      };
+      Object.entries(aliases).forEach(([key, names]) => {
+        const name = names.find(candidate => Object.prototype.hasOwnProperty.call(payload, candidate));
+        if (!name) return;
+        const bit = normalizeAlarmBit(payload[name]);
+        if (bit === null) return;
+        batteryRuntime.op[key] = bit;
+        if (key === 'pf' || key === 'ss') bmsState.alarm[key] = bit;
+        else if (key === 'pchgFet') bmsState.pchgFet = bit === 1;
+        else if (key === 'cb') {
+          bmsState.cbActive = bit === 1;
+          markCbStatusValid(bit);
+          if (bit === 0) {
+            resetDtTracker();
+            bmsState.balance_stat = 0;
+          }
+        }
+        else if (key === 'xchg') bmsState.xchg = bit === 1;
+        else if (key === 'xdsg') bmsState.xdhg = bit === 1;
+        else if (key === 'chgFet') bmsState.chgFet = bit === 1;
+        else if (key === 'dsgFet') bmsState.dhgFet = bit === 1;
+      });
+    }
+
+    function setOperationStatus(values) {
+      if (values === null || values === undefined) return false;
+      const register = parseOperationStatusRegister(values);
+      if (register !== null) {
+        const bit = (position) => ((register >>> position) & 1) === 1;
+        bmsState.cbActive = bit(28);
+        bmsState.xchg = bit(14);  // 1 = charging disabled.
+        bmsState.xdhg = bit(13);  // 1 = discharging disabled.
+        bmsState.alarm.pf = bit(12) ? 1 : 0;
+        bmsState.alarm.ss = bit(11) ? 1 : 0;
+        bmsState.pchgFet = bit(3);
+        bmsState.chgFet = bit(2);
+        bmsState.dhgFet = bit(1);
+        batteryRuntime.op = {
+          hasValue: true, ok: true,
+          pf: bmsState.alarm.pf, ss: bmsState.alarm.ss,
+          pchgFet: bit(3) ? 1 : 0, cb: bit(28) ? 1 : 0,
+          xchg: bit(14) ? 1 : 0, xdsg: bit(13) ? 1 : 0,
+          chgFet: bit(2) ? 1 : 0, dsgFet: bit(1) ? 1 : 0
+        };
+        markCbStatusValid(batteryRuntime.op.cb);
+        if (batteryRuntime.op.cb === 0) {
+          resetDtTracker();
+          bmsState.balance_stat = 0;
+        }
+        renderMosfetCards();
+        renderAlarmHexUI();
+        return true;
+      }
+      if (typeof values !== 'object') return false;
+      const payload = values.operationStatus || values.operation_status ||
+        values['Operation Status'] || values['operation status'] || values;
+      syncBatteryOperationRuntime(payload);
+      setMosfetStatus(payload);
+      setAlarmStatus(payload);
+      const cbValue = batteryRuntime.op.cb;
+      return Object.prototype.hasOwnProperty.call(payload, 'cb') ||
+        Object.prototype.hasOwnProperty.call(payload, 'CB') ||
+        Object.prototype.hasOwnProperty.call(payload, 'cell_balancing') ||
+        Object.prototype.hasOwnProperty.call(payload, 'cellBalancing') ||
+        cbValue === 1;
+    }
+
+    // =====================================================================
+    // LIFECYCLE CIRCLE BEAT (SINGLE RAF LOOP + AUTO-PAUSE SAAT OFFSCREEN)
+    // =====================================================================
     const lifecycleCircleSvgNS = 'http://www.w3.org/2000/svg';
     const lifecycleCircleOuterBarsGroup = document.getElementById('lifecycleCircleOuterBars');
     const lifecycleCircleInnerTicksGroup = document.getElementById('lifecycleCircleInnerTicks');
@@ -1989,6 +2302,7 @@
     const LIFECYCLE_CIRCLE_TOTAL_BARS = 36;
     const LIFECYCLE_CIRCLE_BAR_WIDTH = 7;
     const LIFECYCLE_CIRCLE_MAX_ACTIVE = 4;
+    const LIFECYCLE_FRAME_INTERVAL_MS = 1000 / 30; // Batasi update SVG ke ~30 FPS.
     const lifecycleCircleBaseHeights = [
       92, 42, 74, 58, 86, 48, 66, 36, 54,
       88, 38, 64, 46, 78, 32, 58, 72, 44,
@@ -1996,17 +2310,23 @@
       50, 82, 36, 60, 44, 76, 52, 68, 40
     ];
     const lifecycleCircleBars = [];
-    const lifecycleCircleActiveBars = new Set();
+    const lifecycleCircleActiveMap = new Map();
     const lifecycleCircleProtocolLabels = [
       'Q.C 3.0',
       'Q.C 2.0',
       'FAST CHARGING',
       'IDLE'
     ];
+    const lifecycleCircleNumberFormatter = new Intl.NumberFormat();
     let lifecycleCircleDisplayedWatt = Math.max(0, Math.round(Number(bmsState.circleBeatWatt) || 0));
     let lifecycleCircleWattAnimationToken = 0;
+    let lifecycleCircleVisible = true;
+    let lifecycleCircleRafId = null;
+    let lifecycleCircleLastFrame = 0;
 
+    // Buat 54 tick dan 36 bar satu kali saja agar tidak membangun ulang SVG saat telemetry masuk.
     if (lifecycleCircleInnerTicksGroup && lifecycleCircleOuterBarsGroup) {
+      const tickFrag = document.createDocumentFragment();
       for (let i = 0; i < 54; i++) {
         const angle = (360 / 54) * i;
         const tick = document.createElementNS(lifecycleCircleSvgNS, 'line');
@@ -2017,9 +2337,11 @@
         tick.setAttribute('stroke', '#1c385c');
         tick.setAttribute('stroke-width', '1.5');
         tick.setAttribute('transform', `rotate(${angle} ${LIFECYCLE_CIRCLE_CENTER} ${LIFECYCLE_CIRCLE_CENTER})`);
-        lifecycleCircleInnerTicksGroup.appendChild(tick);
+        tickFrag.appendChild(tick);
       }
+      lifecycleCircleInnerTicksGroup.appendChild(tickFrag);
 
+      const barFrag = document.createDocumentFragment();
       for (let i = 0; i < LIFECYCLE_CIRCLE_TOTAL_BARS; i++) {
         const angle = (360 / LIFECYCLE_CIRCLE_TOTAL_BARS) * i;
         const initialHeight = lifecycleCircleBaseHeights[i];
@@ -2031,9 +2353,10 @@
         rect.setAttribute('rx', '1');
         rect.setAttribute('fill', 'url(#lifecycleCircleBarGradient)');
         rect.setAttribute('transform', `rotate(${angle} ${LIFECYCLE_CIRCLE_CENTER} ${LIFECYCLE_CIRCLE_CENTER})`);
-        lifecycleCircleOuterBarsGroup.appendChild(rect);
+        barFrag.appendChild(rect);
         lifecycleCircleBars.push({ element: rect, baseHeight: initialHeight });
       }
+      lifecycleCircleOuterBarsGroup.appendChild(barFrag);
     }
 
     function lifecycleCircleEaseInOutSine(t) {
@@ -2041,8 +2364,11 @@
     }
 
     function updateLifecycleCircleBarHeight(bar, height) {
-      bar.element.setAttribute('y', LIFECYCLE_CIRCLE_CENTER - LIFECYCLE_CIRCLE_RING_RADIUS - height);
-      bar.element.setAttribute('height', height);
+      // Satu desimal mengurangi perubahan atribut SVG yang tidak perlu tanpa terlihat patah.
+      const roundedHeight = Math.round(height * 10) / 10;
+      const y = Math.round((LIFECYCLE_CIRCLE_CENTER - LIFECYCLE_CIRCLE_RING_RADIUS - roundedHeight) * 10) / 10;
+      bar.element.setAttribute('y', y);
+      bar.element.setAttribute('height', roundedHeight);
     }
 
     function pickLifecycleCircleIdleBar() {
@@ -2050,61 +2376,125 @@
       for (let i = 0; i < LIFECYCLE_CIRCLE_TOTAL_BARS; i++) {
         const prev = (i - 1 + LIFECYCLE_CIRCLE_TOTAL_BARS) % LIFECYCLE_CIRCLE_TOTAL_BARS;
         const next = (i + 1) % LIFECYCLE_CIRCLE_TOTAL_BARS;
-        if (!lifecycleCircleActiveBars.has(i) &&
-            !lifecycleCircleActiveBars.has(prev) &&
-            !lifecycleCircleActiveBars.has(next)) candidates.push(i);
+        if (!lifecycleCircleActiveMap.has(i) &&
+            !lifecycleCircleActiveMap.has(prev) &&
+            !lifecycleCircleActiveMap.has(next)) {
+          candidates.push(i);
+        }
       }
       return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : -1;
     }
 
-    function animateLifecycleCircleBar(index) {
-      lifecycleCircleActiveBars.add(index);
+    function spawnLifecycleCircleBar(now, staggerMs = 0) {
+      const index = pickLifecycleCircleIdleBar();
+      if (index < 0) return false;
+
       const bar = lifecycleCircleBars[index];
       const startHeight = bar.baseHeight;
-      const peakHeight = Math.min(115, startHeight + 28 + Math.random() * 24);
-      const growDuration = 2000 + Math.random() * 1000;
-      const shrinkDuration = 2000 + Math.random() * 1000;
-      const startTime = performance.now();
+      lifecycleCircleActiveMap.set(index, {
+        bar,
+        startHeight,
+        peakHeight: Math.min(115, startHeight + 28 + Math.random() * 24),
+        growDuration: 2000 + Math.random() * 1000,
+        shrinkDuration: 2000 + Math.random() * 1000,
+        startTime: now + staggerMs
+      });
+      return true;
+    }
 
-      function step(now) {
-        const elapsed = now - startTime;
-        if (elapsed < growDuration) {
-          const progress = lifecycleCircleEaseInOutSine(elapsed / growDuration);
-          updateLifecycleCircleBarHeight(bar, startHeight + (peakHeight - startHeight) * progress);
-          requestAnimationFrame(step);
-        } else if (elapsed < growDuration + shrinkDuration) {
-          const progress = lifecycleCircleEaseInOutSine((elapsed - growDuration) / shrinkDuration);
-          updateLifecycleCircleBarHeight(bar, peakHeight - (peakHeight - startHeight) * progress);
-          requestAnimationFrame(step);
-        } else {
-          updateLifecycleCircleBarHeight(bar, startHeight);
-          lifecycleCircleActiveBars.delete(index);
-          setTimeout(maintainLifecycleCircleActiveBars, 200 + Math.random() * 600);
+    function tickLifecycleCircle(now) {
+      lifecycleCircleRafId = null;
+      if (!lifecycleCircleVisible || document.hidden) return;
+
+      // Tetap sinkron dengan browser, tetapi tulis atribut SVG maksimal 30 kali per detik.
+      if (now - lifecycleCircleLastFrame >= LIFECYCLE_FRAME_INTERVAL_MS) {
+        lifecycleCircleLastFrame = now;
+
+        while (lifecycleCircleActiveMap.size < LIFECYCLE_CIRCLE_MAX_ACTIVE) {
+          if (!spawnLifecycleCircleBar(now, 200 + Math.random() * 600)) break;
         }
+
+        lifecycleCircleActiveMap.forEach((anim, index) => {
+          if (now < anim.startTime) return;
+
+          const elapsed = now - anim.startTime;
+          if (elapsed < anim.growDuration) {
+            const progress = lifecycleCircleEaseInOutSine(elapsed / anim.growDuration);
+            updateLifecycleCircleBarHeight(
+              anim.bar,
+              anim.startHeight + (anim.peakHeight - anim.startHeight) * progress
+            );
+          } else if (elapsed < anim.growDuration + anim.shrinkDuration) {
+            const progress = lifecycleCircleEaseInOutSine((elapsed - anim.growDuration) / anim.shrinkDuration);
+            updateLifecycleCircleBarHeight(
+              anim.bar,
+              anim.peakHeight - (anim.peakHeight - anim.startHeight) * progress
+            );
+          } else {
+            updateLifecycleCircleBarHeight(anim.bar, anim.startHeight);
+            lifecycleCircleActiveMap.delete(index);
+          }
+        });
       }
-      requestAnimationFrame(step);
+
+      lifecycleCircleRafId = requestAnimationFrame(tickLifecycleCircle);
     }
 
-    function maintainLifecycleCircleActiveBars() {
-      while (lifecycleCircleActiveBars.size < LIFECYCLE_CIRCLE_MAX_ACTIVE) {
-        const nextIndex = pickLifecycleCircleIdleBar();
-        if (nextIndex < 0) break;
-        animateLifecycleCircleBar(nextIndex);
+    function startLifecycleCircleAnimation() {
+      if (!lifecycleCircleBars.length || lifecycleCircleRafId !== null) return;
+      if (!lifecycleCircleVisible || document.hidden) return;
+      if (lifecycleCircleRootEl) lifecycleCircleRootEl.dataset.lifecycleAnimator = 'primary';
+
+      const now = performance.now();
+      let stagger = 0;
+      while (lifecycleCircleActiveMap.size < LIFECYCLE_CIRCLE_MAX_ACTIVE) {
+        if (!spawnLifecycleCircleBar(now, stagger)) break;
+        stagger += 650;
+      }
+      lifecycleCircleRafId = requestAnimationFrame(tickLifecycleCircle);
+    }
+
+    function stopLifecycleCircleAnimation() {
+      if (lifecycleCircleRafId !== null) {
+        cancelAnimationFrame(lifecycleCircleRafId);
+        lifecycleCircleRafId = null;
+      }
+      if (lifecycleCircleRootEl && lifecycleCircleRootEl.dataset.lifecycleAnimator === 'primary') {
+        delete lifecycleCircleRootEl.dataset.lifecycleAnimator;
+      }
+      // Mulai ulang dari baseline saat card terlihat lagi; hindari animasi yang sudah kedaluwarsa.
+      if (lifecycleCircleActiveMap.size) {
+        lifecycleCircleActiveMap.clear();
+        lifecycleCircleBars.forEach(bar => updateLifecycleCircleBarHeight(bar, bar.baseHeight));
       }
     }
 
-    if (lifecycleCircleBars.length) {
-      for (let i = 0; i < LIFECYCLE_CIRCLE_MAX_ACTIVE; i++) {
-        setTimeout(maintainLifecycleCircleActiveBars, i * 650);
-      }
+    // Mulai segera setelah elemen SVG siap. Jangan bergantung pada inisialisasi Chart.js di bawah.
+    startLifecycleCircleAnimation();
+
+    // Hentikan loop ketika card keluar viewport atau tab tidak aktif untuk menghemat CPU/baterai.
+    if (lifecycleCircleRootEl && 'IntersectionObserver' in window) {
+      const circleObserver = new IntersectionObserver((entries) => {
+        lifecycleCircleVisible = entries.some(entry => entry.isIntersecting);
+        if (lifecycleCircleVisible) startLifecycleCircleAnimation();
+        else stopLifecycleCircleAnimation();
+      }, { threshold: 0 });
+      circleObserver.observe(lifecycleCircleRootEl);
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopLifecycleCircleAnimation();
+      else startLifecycleCircleAnimation();
+    });
+    window.addEventListener('pageshow', startLifecycleCircleAnimation);
+    window.addEventListener('pagehide', stopLifecycleCircleAnimation);
 
     function updateCircleBeatUI(watt, protocolCode) {
       const numericWatt = Number(watt);
       const targetWatt = Number.isFinite(numericWatt) ? Math.max(0, Math.round(numericWatt)) : 0;
       const parsedProtocol = Number(protocolCode);
       const validProtocol = Number.isInteger(parsedProtocol) && parsedProtocol >= 0 && parsedProtocol <= 3
-        ? parsedProtocol : 0;
+        ? parsedProtocol : 0; // Default tetap Q.C 3.0
 
       bmsState.circleBeatWatt = targetWatt;
       bmsState.circleBeatProtocol = validProtocol;
@@ -2114,7 +2504,14 @@
       lifecycleCircleRootEl.setAttribute('aria-label',
         `Charging power: ${targetWatt} watt, ${lifecycleCircleProtocolLabels[validProtocol]}`);
 
+      // Batalkan animasi sebelumnya sebelum memulai target baru agar angka tidak melompat.
       const token = ++lifecycleCircleWattAnimationToken;
+      if (lifecycleCircleDisplayedWatt === targetWatt) {
+        lifecycleCircleDisplayedWatt = targetWatt;
+        lifecycleCircleWattEl.textContent = lifecycleCircleNumberFormatter.format(targetWatt);
+        return;
+      }
+
       const startValue = lifecycleCircleDisplayedWatt;
       const startTime = performance.now();
       const duration = 650;
@@ -2122,32 +2519,36 @@
         if (token !== lifecycleCircleWattAnimationToken) return;
         const progress = Math.min((now - startTime) / duration, 1);
         const eased = lifecycleCircleEaseInOutSine(progress);
-        lifecycleCircleWattEl.textContent = Math.round(startValue + (targetWatt - startValue) * eased).toLocaleString();
+        const displayedValue = Math.round(startValue + (targetWatt - startValue) * eased);
+        lifecycleCircleDisplayedWatt = displayedValue;
+        lifecycleCircleWattEl.textContent = lifecycleCircleNumberFormatter.format(displayedValue);
         if (progress < 1) requestAnimationFrame(animateWatt);
         else lifecycleCircleDisplayedWatt = targetWatt;
       }
       requestAnimationFrame(animateWatt);
     }
 
-    const chargingRecommendation = {
-      hardware: {
-        voltage: GAUGE_SCALE.chargingHardwareMax.voltageV,
-        current: GAUGE_SCALE.chargingHardwareMax.currentA,
-        power: GAUGE_SCALE.chargingHardwareMax.powerW
-      },
-      software: { voltage: 8.4, current: 5.0, power: 42 }
-    };
+    function syncCircleBeatPower() {
+      const voltageMv = toFiniteNumber(bmsState.voltage);
+      const currentMa = toFiniteNumber(bmsState.current);
+      const powerW = voltageMv !== null && currentMa !== null
+        ? Math.max(0, Math.round(Math.abs(voltageMv * currentMa) / 1000000))
+        : 0;
+      if (powerW === bmsState.circleBeatWatt) return;
+      updateCircleBeatUI(powerW, bmsState.circleBeatProtocol);
+    }
 
+    // =====================================================================
+    // CELL BALANCING & RECOMMENDED CHARGING
+    // =====================================================================
+    // =====================================================================
+    // CELL BALANCING: ESTIMASI CELL + COULOMB COUNTING LOKAL
+    // =====================================================================
     function updateCellBalancingCard() {
-      const toValidMah = (value) => {
-        const parsed = Number(value);
-        return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-      };
-      const cell1Mah = toValidMah(bmsState.cell1_balancing_mAh);
-      const cell2Mah = toValidMah(bmsState.cell2_balancing_mAh);
+      const cell1Mah = Math.max(0, Number(bmsState.cell1_balancing_mAh) || 0);
+      const cell2Mah = Math.max(0, Number(bmsState.cell2_balancing_mAh) || 0);
       const status = Number(bmsState.balance_stat);
       const totalMah = cell1Mah + cell2Mah;
-
       const width1 = totalMah > 0 ? (cell1Mah / totalMah) * 100 : 0;
       const width2 = totalMah > 0 ? (cell2Mah / totalMah) * 100 : 0;
 
@@ -2159,8 +2560,8 @@
       const track = document.getElementById('cellBalancingBarTrack');
       if (!label1 || !label2 || !bar1 || !bar2 || !badge || !track) return;
 
-      label1.textContent = `Cell 1: ${cell1Mah.toFixed(1)} mAh`;
-      label2.textContent = `Cell 2: ${cell2Mah.toFixed(1)} mAh`;
+      label1.textContent = `Cell 1: ${cell1Mah.toFixed(2)} mAh`;
+      label2.textContent = `Cell 2: ${cell2Mah.toFixed(2)} mAh`;
       bar1.style.width = `${width1}%`;
       bar2.style.width = `${width2}%`;
 
@@ -2170,61 +2571,550 @@
       label2.classList.toggle('active', cell2Active);
       bar1.classList.toggle('active', cell1Active);
       bar2.classList.toggle('active', cell2Active);
-
       badge.classList.toggle('cell1-active', cell1Active);
       badge.classList.toggle('cell2-active', cell2Active);
-      badge.textContent = status === 1
-        ? 'BALANCING: CELL 1'
-        : (status === 2 ? 'BALANCING: CELL 2' : 'BALANCING: IDLE');
-
+      const cbStatusUnknown = batteryRuntime.cbStatusStale ||
+        (batteryRuntime.cbLastValidAtMs !== null && !batteryRuntime.op.ok);
+      badge.textContent = cbStatusUnknown
+        ? 'BALANCING: STATUS UNKNOWN'
+        : (status === 1
+          ? 'BALANCING: CELL 1'
+          : (status === 2 ? 'BALANCING: CELL 2' : (status === 3 ? 'BALANCING: CELL?' : 'BALANCING: IDLE')));
       track.setAttribute('aria-label',
-        `Cell 1 membuang ${cell1Mah.toFixed(1)} mAh; Cell 2 membuang ${cell2Mah.toFixed(1)} mAh`);
+        `Estimasi removed: Cell 1 ${cell1Mah.toFixed(2)} mAh; Cell 2 ${cell2Mah.toFixed(2)} mAh`);
     }
 
-    function updateCellBalancingUI(balanceStat, cell1Mah, cell2Mah) {
-      const nextStatus = Number(balanceStat);
-      bmsState.balance_stat = [0, 1, 2].includes(nextStatus) ? nextStatus : 0;
-      const toValidMah = (value) => {
-        const parsed = Number(value);
-        return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-      };
-      bmsState.cell1_balancing_mAh = toValidMah(cell1Mah);
-      bmsState.cell2_balancing_mAh = toValidMah(cell2Mah);
+    function toCellMillivolts(value) {
+      const numeric = toFiniteNumber(value);
+      if (numeric === null || numeric <= 0) return null;
+      // Payload UI normal uses mV; accept 3.0-5.0 V payloads too.
+      return numeric < 100 ? numeric * 1000 : numeric;
+    }
+
+    function hasValidCellTimestampSample(msg, cellNumber) {
+      if (!msg || typeof msg !== 'object') return false;
+      const okField = cellNumber === 1 ? msg.cell1_ok : msg.cell2_ok;
+      const tsField = cellNumber === 1 ? msg.cell1_ts_ms : msg.cell2_ts_ms;
+      return Boolean(okField) && typeof tsField === 'number' && Number.isFinite(tsField) && tsField > 0;
+    }
+
+    // Timestamp utama berasal dari ESP32 millis() 32-bit. Jika nilainya tertahan,
+    // gunakan selisih performance.now() per sel agar estimasi tidak macet.
+    function getMonotonicNowMs() {
+      return window.performance && typeof window.performance.now === 'function'
+        ? window.performance.now()
+        : Date.now();
+    }
+
+    function consumeCellDtMs(key, tsMs) {
+      if (typeof tsMs !== 'number' || !Number.isFinite(tsMs)) return 0;
+      const normalizedTs = tsMs >>> 0;
+      const nowMs = getMonotonicNowMs();
+      const previousTs = batteryRuntime.dtTracker[key];
+      const previousWall = batteryRuntime.wallTracker[key];
+      const wallDtMs = previousWall === null ? 0 : nowMs - previousWall;
+      const wallDtValid = Number.isFinite(wallDtMs) && wallDtMs > 0 && wallDtMs <= MAX_DT_MS;
+
+      batteryRuntime.dtTracker[key] = normalizedTs;
+      batteryRuntime.wallTracker[key] = nowMs;
+      if (previousTs === null) return 0;
+
+      const mcuDtMs = (normalizedTs - previousTs) >>> 0; // Aman terhadap rollover uint32 millis().
+      if (mcuDtMs === 0) {
+        batteryRuntime.wallFallback[key] = true;
+        return wallDtValid ? wallDtMs : 0;
+      }
+      if (mcuDtMs > MAX_DT_MS) {
+        batteryRuntime.wallFallback[key] = false;
+        return 0;
+      }
+
+      // Setelah satu atau beberapa timestamp tertahan, hitung interval transisi
+      // dengan wall clock juga agar delta MCU kumulatif tidak terhitung ganda.
+      if (batteryRuntime.wallFallback[key]) {
+        batteryRuntime.wallFallback[key] = false;
+        return wallDtValid ? wallDtMs : 0;
+      }
+      return mcuDtMs;
+    }
+
+    function integrateBalancingFromSample(msg) {
+      if (!msg || !msg.p2_valid) return false;
+
+      const cell1Mv = msg.cell1_ok ? toCellMillivolts(msg.cell1_mv) : null;
+      const cell2Mv = msg.cell2_ok ? toCellMillivolts(msg.cell2_mv) : null;
+      const hasCell1Ts = hasValidCellTimestampSample(msg, 1);
+      const hasCell2Ts = hasValidCellTimestampSample(msg, 2);
+      if (cell1Mv === null && cell2Mv === null && !hasCell1Ts && !hasCell2Ts) return false;
+
+      // Tegangan sel selalu diperbarui agar tampilan dan grafik tetap live saat cb == 0 maupun backend v3.
+      if (cell1Mv !== null) bmsState.cellVoltage1 = cell1Mv;
+      if (cell2Mv !== null) bmsState.cellVoltage2 = cell2Mv;
+
+      // Deteksi sesi balancing baru (rising edge cb: 0 -> 1) walau paket op_status cb:0 sempat terlewat.
+      if (typeof msg.bal_session === 'number' && Number.isFinite(msg.bal_session)) {
+        const sessionId = msg.bal_session >>> 0;
+        if (batteryRuntime.lastBalSession !== null && sessionId !== batteryRuntime.lastBalSession) {
+          resetDtTracker();
+        }
+        batteryRuntime.lastBalSession = sessionId;
+      }
+
+      const isBalancing = batteryRuntime.op.hasValue && batteryRuntime.op.ok &&
+        !batteryRuntime.cbStatusStale && batteryRuntime.op.cb === 1;
+      if (!isBalancing) resetDtTracker();
+
+      // CB hanya status global. Estimasi Opsi B: total kedua sel tetap disimpan & dibandingkan,
+      // namun tiap interval dt hanya ditambahkan ke sel yang saat itu bertegangan lebih tinggi.
+      const latestCell1 = toCellMillivolts(bmsState.cellVoltage1);
+      const latestCell2 = toCellMillivolts(bmsState.cellVoltage2);
+      let estimatedCell = 0;
+      if (isBalancing && latestCell1 !== null && latestCell2 !== null) {
+        if (latestCell1 > latestCell2) estimatedCell = 1;
+        else if (latestCell2 > latestCell1) estimatedCell = 2;
+      }
+
+      let didAccumulate = false;
+      if (isBalancing) {
+        // Konsumsi kedua tracker agar timestamp sel yang tidak terpilih tidak tertinggal lalu memicu lonjakan dt.
+        const dt1Ms = hasCell1Ts ? consumeCellDtMs('c1', msg.cell1_ts_ms) : 0;
+        const dt2Ms = hasCell2Ts ? consumeCellDtMs('c2', msg.cell2_ts_ms) : 0;
+
+        if (estimatedCell === 1 && dt1Ms > 0 && cell1Mv !== null) {
+          const removed1Mah = (cell1Mv / R_BAL_CELL1_OHM) * (dt1Ms / 3600000);
+          if (Number.isFinite(removed1Mah) && removed1Mah > 0) {
+            bmsState.cell1_balancing_mAh += removed1Mah;
+            didAccumulate = true;
+          }
+        } else if (estimatedCell === 2 && dt2Ms > 0 && cell2Mv !== null) {
+          const removed2Mah = (cell2Mv / R_BAL_CELL2_OHM) * (dt2Ms / 3600000);
+          if (Number.isFinite(removed2Mah) && removed2Mah > 0) {
+            bmsState.cell2_balancing_mAh += removed2Mah;
+            didAccumulate = true;
+          }
+        }
+      }
+
+      if (didAccumulate) persistCellBalanceTotals();
+
+      bmsState.cbActive = isBalancing;
+      bmsState.balance_stat = !isBalancing ? 0 : (estimatedCell || 3);
+      updateCellBalancingCard();
+      return true;
+    }
+
+    // Kompatibilitas pemanggil lama: mengubah CB tidak mengintegrasikan mAh tanpa timestamp MCU baru.
+    function updateCellBalancingUI(balanceActive) {
+      const bit = normalizeAlarmBit(balanceActive);
+      if (bit !== null) {
+        batteryRuntime.op.hasValue = true;
+        batteryRuntime.op.ok = true;
+        batteryRuntime.op.cb = bit;
+        markCbStatusValid(bit);
+        bmsState.cbActive = bit === 1;
+        if (bit === 0) {
+          resetDtTracker();
+          bmsState.balance_stat = 0;
+        }
+      }
+      const c1 = toCellMillivolts(bmsState.cellVoltage1);
+      const c2 = toCellMillivolts(bmsState.cellVoltage2);
+      bmsState.balance_stat = bmsState.cbActive && c1 !== null && c2 !== null
+        ? (c1 > c2 ? 1 : (c2 > c1 ? 2 : 3))
+        : (bmsState.cbActive ? 3 : 0);
       updateCellBalancingCard();
     }
 
-    function updateChargingRecommendationCard() {
-      const hw = chargingRecommendation.hardware;
-      const sw = chargingRecommendation.software;
+    function getCellBalancingTotals() {
+      return {
+        cell1_mAh: Number(bmsState.cell1_balancing_mAh) || 0,
+        cell2_mAh: Number(bmsState.cell2_balancing_mAh) || 0,
+        active: batteryRuntime.op.hasValue && batteryRuntime.op.ok &&
+          !batteryRuntime.cbStatusStale && batteryRuntime.op.cb === 1,
+        estimatedCell: bmsState.balance_stat === 1 ? 1 : (bmsState.balance_stat === 2 ? 2 : null),
+        mode: 'higher_cell_only_option_b',
+        resistanceOhms: {
+          cell1: R_BAL_CELL1_OHM,
+          cell2: R_BAL_CELL2_OHM
+        },
+        dtSource: {
+          cell1: 'cell1_ts_ms',
+          cell2: 'cell2_ts_ms'
+        }
+      };
+    }
 
-      document.getElementById('recVoltage').innerText = `${sw.voltage.toFixed(1)}V`;
-      document.getElementById('recCurrent').innerText = `${sw.current.toFixed(1)}A`;
-      document.getElementById('recPower').innerText = `${sw.power}W`;
+    function resolveBatteryState() {
+      const s = batteryRuntime;
+      if (s.op.hasValue && s.op.pf === 1) return 'Failure';
+
+      const fastBsAlarm = USE_FAST_BS_PROTECT && s.batteryStatusOk &&
+        ((s.batteryStatus & (BS_OCA_MASK | BS_OTA_MASK)) !== 0);
+      if ((s.op.hasValue && s.op.ss === 1) || fastBsAlarm) return 'Protect';
+
+      if (s.op.hasValue && s.op.pchgFet === 1) return 'Precharge';
+      if (!s.currentHasValue) return 'Unknown';
+      if (s.currentMa > I_THRESH_MA) return 'Charge';
+      if (s.currentMa < -I_THRESH_MA) return 'Discharge';
+      return 'Idle';
+    }
+
+    function updateSocBatteryStateUI() {
+      const stateLabel = resolveBatteryState();
+      batteryRuntime.batteryState = stateLabel;
+      bmsState.frontendBatteryState = stateLabel;
+      const label = document.getElementById('socModeState');
+      if (!label) return;
+      const stateClasses = {
+        Failure: 'font-bold text-red-400',
+        Protect: 'font-bold text-amber-300',
+        Precharge: 'font-bold text-cyan-300',
+        Charge: 'font-bold text-emerald-300',
+        Discharge: 'font-bold text-purple-200',
+        Idle: 'font-bold text-amber-300',
+        Unknown: 'font-bold text-slate-400'
+      };
+      label.textContent = stateLabel;
+      label.className = stateClasses[stateLabel] || stateClasses.Unknown;
+      label.setAttribute('aria-label', `Estimated battery state: ${stateLabel}`);
+    }
+
+    function updateCurrentFromTelemetry(currentOk, currentMa) {
+      batteryRuntime.currentOk = Boolean(currentOk);
+      if (!batteryRuntime.currentOk) return;
+      const value = toFiniteNumber(currentMa);
+      if (value === null) return;
+      batteryRuntime.currentMa = value;
+      batteryRuntime.currentHasValue = true;
+      bmsState.current = value; // Gauge dashboard memakai mA.
+      bmsState.isCharging = value > I_THRESH_MA;
+    }
+
+    function syncSamplingIntervalFromBackend(samplingMs) {
+      const parsed = toFiniteNumber(samplingMs);
+      if (parsed !== null && parsed > 0) BACKEND_CONFIG.p1IntervalMs = Math.round(parsed);
+    }
+
+    function handleOperationStatusTelemetry(msg) {
+      if (!msg || typeof msg !== 'object') return false;
+      const readOk = msg.ok === true && msg.has_value === true;
+      if (!readOk) {
+        // Pertahankan bit terakhir yang valid. Nilai raw/bit nol dari paket gagal bukan data CB OFF.
+        // Hentikan integrasi pada sampel ini agar fallback wall clock tidak menghitung saat status gagal.
+        batteryRuntime.op.ok = false;
+        resetDtTracker();
+        bmsState.balance_stat = 0;
+        updateCellBalancingCard();
+        return true;
+      }
+
+      setOperationStatus(msg);
+      return true;
+    }
+
+    function handleTypedTelemetryMessage(msg) {
+      if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return false;
+
+      if (msg.type === 'status') {
+        syncSamplingIntervalFromBackend(msg.sampling_ms);
+        updateCommIndicator(true, 'WS ESP32 OK');
+        return true;
+      } else if (msg.type === 'op_status') {
+        handleOperationStatusTelemetry(msg);
+      } else if (msg.type === 'p1') {
+        if (msg.voltage_ok) {
+          const voltageMv = toFiniteNumber(msg.voltage_mv);
+          if (voltageMv !== null) bmsState.voltage = voltageMv;
+        }
+        updateCurrentFromTelemetry(msg.current_ok, msg.current_ma);
+        syncCircleBeatPower();
+      } else if (msg.type === 'sample') {
+        syncSamplingIntervalFromBackend(msg.sampling_ms);
+        let hasNewSoc = false;
+        let hasNewCells = false;
+
+        if (msg.p1_valid) {
+          if (msg.voltage_ok) {
+            const voltageMv = toFiniteNumber(msg.voltage_mv);
+            if (voltageMv !== null) bmsState.voltage = voltageMv;
+          }
+          updateCurrentFromTelemetry(msg.current_ok, msg.current_ma);
+          syncCircleBeatPower();
+        }
+
+        // Ambil FCC lebih awal jika tersedia di paket yang sama agar recordSocDelta langsung punya pembagi.
+        let sampleFcc = null;
+        if (msg.p5_valid && msg.fcc_ok) {
+          const fcc = toFiniteNumber(msg.fcc);
+          if (fcc !== null) {
+            bmsState.fullChargeCapacity = fcc;
+            sampleFcc = fcc;
+          }
+        }
+
+        if (msg.p2_valid) {
+          batteryRuntime.batteryStatusOk = Boolean(msg.battery_status_ok);
+          if (batteryRuntime.batteryStatusOk) {
+            const statusValue = toFiniteNumber(msg.battery_status);
+            if (statusValue !== null) batteryRuntime.batteryStatus = statusValue & 0xFFFF;
+          }
+
+          if (msg.remain_cap_ok) {
+            const remainCap = toFiniteNumber(msg.remain_cap);
+            if (remainCap !== null) {
+              const deltaPayload = sampleFcc !== null
+                ? { remainingCapacity: remainCap, fullChargeCapacity: sampleFcc }
+                : { remainingCapacity: remainCap };
+              recordSocDelta(deltaPayload);
+            }
+          }
+
+          if (msg.temp_ok) {
+            const tempRaw = toFiniteNumber(msg.temp_01k);
+            if (tempRaw !== null) bmsState.tempRaw = tempRaw;
+          }
+
+          // CB dari sample hanya dipercaya bila backend secara eksplisit menyatakan cb_ok.
+          // Backend revisi saat ini mengandalkan op_status; field cb tanpa cb_ok diabaikan.
+          if (msg.cb_ok === true && msg.cb !== undefined) {
+            const cbBit = normalizeAlarmBit(msg.cb);
+            if (cbBit !== null) {
+              batteryRuntime.op.hasValue = true;
+              batteryRuntime.op.ok = true;
+              batteryRuntime.op.cb = cbBit;
+              markCbStatusValid(cbBit);
+              bmsState.cbActive = cbBit === 1;
+              if (cbBit === 0) {
+                resetDtTracker();
+                bmsState.balance_stat = 0;
+              }
+            }
+          }
+
+          hasNewCells = Boolean(
+            (msg.cell1_ok && toCellMillivolts(msg.cell1_mv) !== null) ||
+            (msg.cell2_ok && toCellMillivolts(msg.cell2_mv) !== null)
+          );
+          integrateBalancingFromSample(msg);
+        }
+
+        if (msg.p3_valid) {
+          if (msg.rsoc_ok) {
+            const rsoc = toFiniteNumber(msg.rsoc);
+            if (rsoc !== null) {
+              bmsState.soc = rsoc;
+              hasNewSoc = true;
+            }
+          }
+          if (msg.time_ok) {
+            const tMin = toFiniteNumber(msg.time_min);
+            if (tMin !== null && tMin >= 0 && tMin < 65535) {
+              if (Number(msg.time_mode) === 1) {
+                bmsState.avgTimeToFull = tMin;
+                bmsState.avgTimeToEmpty = null;
+              } else {
+                bmsState.avgTimeToFull = null;
+                bmsState.avgTimeToEmpty = tMin;
+              }
+            } else {
+              bmsState.avgTimeToFull = null;
+              bmsState.avgTimeToEmpty = null;
+            }
+          }
+          if (msg.avg_current_ok) {
+            const avgCur = toFiniteNumber(msg.avg_current_ma);
+            if (avgCur !== null) bmsState.averageCurrent = avgCur;
+          }
+        }
+
+        if (msg.p4_valid) {
+          if (msg.charging_voltage_ok) {
+            const chgVoltMv = toFiniteNumber(msg.charging_voltage_mv);
+            bmsState.recommendedCharging.voltage = chgVoltMv !== null ? chgVoltMv / 1000 : null;
+          }
+          if (msg.charging_current_ok) {
+            const chgCurMa = toFiniteNumber(msg.charging_current);
+            bmsState.recommendedCharging.current = chgCurMa !== null ? chgCurMa / 1000 : null;
+          }
+          const recV = toFiniteNumber(bmsState.recommendedCharging.voltage);
+          const recA = toFiniteNumber(bmsState.recommendedCharging.current);
+          bmsState.recommendedCharging.power = (recV !== null && recA !== null) ? (recV * recA) : null;
+        }
+
+        if (msg.p5_valid) {
+          if (msg.soh_ok) {
+            const sohVal = toFiniteNumber(msg.soh);
+            if (sohVal !== null) updateStateOfHealthUI(sohVal);
+          }
+          if (msg.cycle_count_ok) {
+            const cycles = toFiniteNumber(msg.cycle_count);
+            if (cycles !== null) bmsState.cycleCount = cycles;
+          }
+          if (msg.max_error_ok) {
+            const maxErr = toFiniteNumber(msg.max_error);
+            if (maxErr !== null) bmsState.maxError = maxErr;
+          }
+        }
+
+        if (hasNewSoc || hasNewCells) {
+          pushChartHistoryPoint(
+            null,
+            toFiniteNumber(bmsState.soc),
+            toFiniteNumber(bmsState.cellVoltage1),
+            toFiniteNumber(bmsState.cellVoltage2),
+            { soc: hasNewSoc, cells: hasNewCells }
+          );
+        }
+      } else if (msg.type === 'lifetime') {
+        if (msg.ok === true) {
+          setDiagnosticData(msg);
+        } else {
+          console.warn('Lifetime data gagal:', msg.reason || 'unknown', msg.err);
+        }
+        return true;
+      } else if (msg.type === 'ack') {
+        console.info('WS ack:', msg.cmd, msg.state || 'ok');
+        return true;
+      } else if (msg.type === 'error') {
+        console.warn('WS error dari backend:', msg.message || msg);
+        return true;
+      } else {
+        return false;
+      }
+
+      updateSocBatteryStateUI();
+      updateCommIndicator(true, 'WS ESP32 OK');
+      updateUI();
+      return true;
+    }
+
+    function updateChargingRecommendationCard() {
+      const hw = GAUGE_SCALE.chargingHardwareMax;
+      const sw = bmsState.recommendedCharging || {};
+      const v = toFiniteNumber(sw.voltage);
+      const c = toFiniteNumber(sw.current);
+      const p = toFiniteNumber(sw.power);
+
+      document.getElementById('recVoltage').textContent = v !== null ? `${v.toFixed(1)}V` : '--V';
+      document.getElementById('recCurrent').textContent = c !== null ? `${c.toFixed(1)}A` : '--A';
+      document.getElementById('recPower').textContent = p !== null ? `${Math.round(p)}W` : '--W';
 
       const setRing = (id, value, maximum, circumference) => {
-        const ratio = maximum > 0 ? Math.max(0, Math.min(value / maximum, 1)) : 0;
+        const ratio = value !== null && maximum > 0 ? Math.max(0, Math.min(value / maximum, 1)) : 0;
         const progress = (ratio * circumference).toFixed(1);
         document.getElementById(id).setAttribute('stroke-dasharray', `${progress} ${circumference}`);
       };
 
-      setRing('voltage-ring', sw.voltage, hw.voltage, 226);
-      setRing('current-ring', sw.current, hw.current, 302);
-      setRing('power-ring', sw.power, hw.power, 377);
+      setRing('voltage-ring', v, hw.voltageV, 226);
+      setRing('current-ring', c, hw.currentA, 302);
+      setRing('power-ring', p, hw.powerW, 377);
     }
 
-    const timeLabels = [];
-    const socHistory = [];
-    const cell1History = [];
-    const cell2History = [];
+    // =====================================================================
+    // CHART.JS (DPR TERBATAS MAX 2 & TANPA ANIMASI BERAT SAAT UPDATE LIVE)
+    // =====================================================================
+    const CHART_DPR = Math.min(window.devicePixelRatio || 1, 2);
 
-    const now = new Date();
-    for (let i = 12; i >= 0; i--) {
-      const t = new Date(now.getTime() - i * 3000);
-      timeLabels.push(t.toLocaleTimeString('id-ID', { hour12: false }));
-      socHistory.push(85 + Math.floor(Math.sin(i * 0.8) * 4));
-      cell1History.push(4050 + Math.floor(Math.random() * 14));
-      cell2History.push(4046 + Math.floor(Math.random() * 14));
+    // History chart di-rehydrate dari localStorage setelah instance Chart.js dibuat.
+    const initialLabels = [];
+    const initialSocData = [];
+    const initialCell1Data = [];
+    const initialCell2Data = [];
+
+    // Grid & riwayat grafik. slots = markers x perMarker (titik penanda + titik di antaranya).
+    const CHART_HISTORY_CONFIG = Object.freeze({
+      // SOC: 6 penanda @20 menit, 5 data di antaranya = 36 data (1 data tiap 3 mnt 20 dtk)
+      soc:  Object.freeze({ markerMs: 20 * 60 * 1000, perMarker: 6, slots: 36 }),
+      // Voltase sel: 6 penanda @5 menit, 6 data di antaranya = 42 data (1 data tiap ~43 dtk)
+      cell: Object.freeze({ markerMs: 5 * 60 * 1000, perMarker: 7, slots: 42 }),
+      storagePrefix: 'bq4050_chart_history_v3'
+    });
+    const chartStepMs = (cfg) => cfg.markerMs / cfg.perMarker;
+
+    function formatSocMarkerTime(timestamp) {
+      const date = new Date(timestamp);
+      return `${String(date.getHours()).padStart(2, '0')}.${String(date.getMinutes()).padStart(2, '0')}`;
     }
+
+    function formatCellMarkerTime(timestamp) {
+      return String(new Date(timestamp).getMinutes()).padStart(2, '0');
+    }
+
+    // Data mulai di garis grid kedua, mengisi ke kanan, lalu bergulir setelah penuh.
+    // 11 kolom: 1 kolom awal + 5 jarak penanda x 2 kotak (6 penanda, terakhir di tepi kanan).
+    const chartSpan = (cfg) => 5 * cfg.perMarker;
+    function markerXAxis(cfg, formatter) {
+      return {
+        type: 'linear',
+        min: -cfg.perMarker / 2,
+        max: chartSpan(cfg),
+        afterBuildTicks: (scale) => {
+          scale.ticks = Array.from({ length: GRID_COLUMNS + 1 }, (_, i) => ({ value: (i - 1) * (cfg.perMarker / 2) }));
+        },
+        grid: { color: 'rgba(255, 255, 255, 0.04)' },
+        ticks: {
+          autoSkip: false,
+          maxRotation: 0,
+          minRotation: 0,
+          color: '#64748b',
+          font: { size: 9, family: 'JetBrains Mono', style: 'normal' },
+          callback(value, index) {
+            const start = this.chart.$startTime;
+            // Penanda di garis ke-2, ke-4, ... sampai tepi kanan.
+            if (index % 2 !== 1 || !start) return '';
+            return formatter(start + (value / cfg.perMarker) * cfg.markerMs);
+          }
+        }
+      };
+    }
+
+    function chartPointTitle(cfg) {
+      return (items) => (items.length
+        ? formatSocMarkerTime(items[0].chart.$startTime + items[0].parsed.x * chartStepMs(cfg))
+        : '');
+    }
+
+    const GRID_COLUMNS = 11;
+    const GRID_ROWS = 5;
+
+    function gridYAxis(extra) {
+      return {
+        ...extra,
+        grid: { color: 'rgba(255, 255, 255, 0.04)' },
+        afterBuildTicks: (scale) => {
+          const step = (scale.max - scale.min) / GRID_ROWS;
+          scale.ticks = Array.from({ length: GRID_ROWS + 1 }, (_, i) => ({ value: scale.min + i * step }));
+        },
+        ticks: {
+          autoSkip: false,
+          color: '#64748b',
+          font: { size: 9, family: 'JetBrains Mono', style: 'normal' },
+          callback: (value) => String(Math.round(value))
+        }
+      };
+    }
+
+    // Rentang Y voltase: sel terendah - 100 mV sampai sel tertinggi + 100 mV (data di grafik).
+    const CELL_Y_MARGIN_MV = 100;
+    function applyCellVoltageRange(chart, rows) {
+      const values = rows.flatMap((row) => [row.c1, row.c2]).filter((v) => Number.isFinite(v) && v > 0);
+      const y = chart.options.scales.y;
+      y.min = values.length ? Math.min(...values) - CELL_Y_MARGIN_MV : undefined;
+      y.max = values.length ? Math.max(...values) + CELL_Y_MARGIN_MV : undefined;
+    }
+
+    // Grid kotak: tinggi grafik mengikuti lebar kolom (11 kolom x 5 baris).
+    const squareGridPlugin = {
+      id: 'squareGrid',
+      afterRender(chart) {
+        const area = chart.chartArea;
+        if (!area) return;
+        const cell = (area.right - area.left) / GRID_COLUMNS;
+        const wanted = Math.round(cell * GRID_ROWS + chart.height - (area.bottom - area.top));
+        const box = chart.canvas.parentNode;
+        if (Math.abs(box.clientHeight - wanted) > 1) box.style.height = `${wanted}px`;
+      }
+    };
 
     const socGlowPlugin = {
       id: 'socGlowPlugin',
@@ -2247,10 +3137,10 @@
     const chartSoc = new Chart(ctxSoc, {
       type: 'line',
       data: {
-        labels: [...timeLabels],
+        labels: initialLabels,
         datasets: [{
           label: 'State of Charge (%)',
-          data: [...socHistory],
+          data: initialSocData,
           borderColor: (context) => {
             const chart = context.chart;
             const { ctx, chartArea } = chart;
@@ -2266,12 +3156,15 @@
           tension: 0.45,
           fill: false,
           pointRadius: 0,
+          pointHitRadius: 8,
           pointHoverRadius: 0,
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        devicePixelRatio: CHART_DPR,
+        animation: false,
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -2282,84 +3175,79 @@
             borderColor: 'rgba(236, 72, 153, 0.4)',
             borderWidth: 1,
             callbacks: {
+              title: chartPointTitle(CHART_HISTORY_CONFIG.soc),
               label: (ctx) => `SOC: ${ctx.parsed.y}%`
             }
           }
         },
         scales: {
-          x: {
-            grid: { color: 'rgba(255, 255, 255, 0.04)' },
-            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
-          },
-          y: {
-            min: 0,
-            max: 100,
-            grid: { color: 'rgba(255, 255, 255, 0.04)' },
-            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
-          }
+          x: markerXAxis(CHART_HISTORY_CONFIG.soc, formatSocMarkerTime),
+          y: gridYAxis({ min: 0, max: 100 })
         }
       },
-      plugins: [socGlowPlugin]
+      plugins: [socGlowPlugin, squareGridPlugin]
     });
 
     const glassEffectPlugin = {
-        id: 'glassEffectPlugin',
-        beforeDatasetsDraw(chart) {
-            const ctx = chart.ctx;
-            ctx.save();
-            ctx.globalCompositeOperation = 'screen';
-        },
-        afterDatasetsDraw(chart) {
-            chart.ctx.restore();
-        }
+      id: 'glassEffectPlugin',
+      beforeDatasetsDraw(chart) {
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+      },
+      afterDatasetsDraw(chart) {
+        chart.ctx.restore();
+      }
     };
 
     const ctxCells = document.getElementById('chartCellVoltages').getContext('2d');
     const chartCells = new Chart(ctxCells, {
       type: 'line',
       data: {
-        labels: [...timeLabels],
+        labels: [...initialLabels],
         datasets: [
           {
             label: 'Cell 1 Voltage',
-            data: [...cell1History],
+            data: initialCell1Data,
             borderWidth: 0,
             fill: true,
             tension: 0.5,
             pointRadius: 0,
+          pointHitRadius: 8,
             pointHoverRadius: 0,
             backgroundColor: (context) => {
-                const chart = context.chart;
-                const {ctx, chartArea} = chart;
-                if (!chartArea) return null;
-                const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-                gradient.addColorStop(0,    'rgba(238, 66, 255, 1)');
-                gradient.addColorStop(0.25, 'rgba(238, 66, 255, 0.85)');
-                gradient.addColorStop(0.6,  'rgba(238, 66, 255, 0.4)');
-                gradient.addColorStop(0.9,  'rgba(238, 66, 255, 0.1)');
-                gradient.addColorStop(1,    'rgba(238, 66, 255, 0)');
-                return gradient;
+              const chart = context.chart;
+              const { ctx, chartArea } = chart;
+              if (!chartArea) return null;
+              const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+              gradient.addColorStop(0,    'rgba(238, 66, 255, 1)');
+              gradient.addColorStop(0.25, 'rgba(238, 66, 255, 0.85)');
+              gradient.addColorStop(0.6,  'rgba(238, 66, 255, 0.4)');
+              gradient.addColorStop(0.9,  'rgba(238, 66, 255, 0.1)');
+              gradient.addColorStop(1,    'rgba(238, 66, 255, 0)');
+              return gradient;
             }
           },
           {
             label: 'Cell 2 Voltage',
-            data: [...cell2History],
+            data: initialCell2Data,
             borderWidth: 0,
             fill: true,
             tension: 0.5,
             pointRadius: 0,
+          pointHitRadius: 8,
             pointHoverRadius: 0,
             backgroundColor: (context) => {
-                const chart = context.chart;
-                const {ctx, chartArea} = chart;
-                if (!chartArea) return null;
-                const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-                gradient.addColorStop(0,    'rgba(22, 219, 255, 1)');
-                gradient.addColorStop(0.25, 'rgba(22, 219, 255, 0.85)');
-                gradient.addColorStop(0.6,  'rgba(22, 219, 255, 0.4)');
-                gradient.addColorStop(0.9,  'rgba(22, 219, 255, 0.1)');
-                gradient.addColorStop(1,    'rgba(22, 219, 255, 0)');
-                return gradient;
+              const chart = context.chart;
+              const { ctx, chartArea } = chart;
+              if (!chartArea) return null;
+              const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+              gradient.addColorStop(0,    'rgba(22, 219, 255, 1)');
+              gradient.addColorStop(0.25, 'rgba(22, 219, 255, 0.85)');
+              gradient.addColorStop(0.6,  'rgba(22, 219, 255, 0.4)');
+              gradient.addColorStop(0.9,  'rgba(22, 219, 255, 0.1)');
+              gradient.addColorStop(1,    'rgba(22, 219, 255, 0)');
+              return gradient;
             }
           }
         ]
@@ -2367,6 +3255,8 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        devicePixelRatio: CHART_DPR,
+        animation: false,
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -2374,45 +3264,191 @@
             borderColor: 'rgba(255, 255, 255, 0.1)',
             borderWidth: 1,
             titleColor: '#e2e8f0',
-            bodyColor: '#cbd5e1'
+            bodyColor: '#cbd5e1',
+            callbacks: {
+              title: chartPointTitle(CHART_HISTORY_CONFIG.cell),
+              label: (ctx) => `${ctx.dataset.label}: ${ctx.raw.y} mV`
+            }
           }
         },
         scales: {
-          x: {
-            grid: { color: 'rgba(255, 255, 255, 0.04)' },
-            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
-          },
-          y: {
-            min: 3950,
-            max: 4200,
-            grid: { color: 'rgba(255, 255, 255, 0.04)' },
-            ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } }
-          }
+          x: markerXAxis(CHART_HISTORY_CONFIG.cell, formatCellMarkerTime),
+          y: gridYAxis({ suggestedMin: 3950, suggestedMax: 4200 })
         }
       },
-      plugins: [glassEffectPlugin]
+      plugins: [glassEffectPlugin, squareGridPlugin]
     });
 
-    function toggleChargeState() {
-      bmsState.isCharging = !bmsState.isCharging;
-      const btn = document.getElementById('chargeToggleText');
+    // =====================================================================
+    // LOCAL CHART HISTORY: data terakhir disimpan di localStorage
+    // Semua titik adalah data asli yang diterima; timestamp dari jam frontend.
+    // =====================================================================
+    let chartSocHistory = [];
+    let chartCellHistory = [];
 
-      if (bmsState.isCharging) {
-        if (btn) btn.innerText = "Sim: Charging Mode (Active)";
-        bmsState.avgTimeToFull = 74;
-        bmsState.avgTimeToEmpty = null;
-        bmsState.averageCurrent = 2300;
-        bmsState.current = 2350;
-      } else {
-        if (btn) btn.innerText = "Sim: Discharge Mode";
-        bmsState.avgTimeToFull = null;
-        bmsState.avgTimeToEmpty = 287;
-        bmsState.averageCurrent = -1500;
-        bmsState.current = -1420;
-      }
-      updateUI();
+    function getChartStorageKeys() {
+      const mode = BACKEND_CONFIG.useMockData ? 'mock' : 'live';
+      return {
+        soc: `${CHART_HISTORY_CONFIG.storagePrefix}_${mode}_soc`,
+        cells: `${CHART_HISTORY_CONFIG.storagePrefix}_${mode}_cells`
+      };
     }
 
+    function readChartStorage(key) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+        if (!Array.isArray(parsed)) return [];
+        const now = Date.now();
+        return parsed
+          .filter((row) => row && Number.isFinite(row.t) && row.t > 0 && row.t <= now + 60000)
+          .sort((a, b) => a.t - b.t);
+      } catch (error) {
+        console.warn('Chart history localStorage tidak dapat dibaca:', error);
+        return [];
+      }
+    }
+
+    function writeChartStorage(key, rows) {
+      try {
+        localStorage.setItem(key, JSON.stringify(rows));
+      } catch (error) {
+        // Grafik tetap berjalan selama sesi ini walau DOM storage WebView dimatikan/penuh.
+        console.warn('Chart history tidak dapat disimpan ke localStorage:', error);
+      }
+    }
+
+    function seedMockChartHistory(cfg, series) {
+      const now = Date.now();
+      const length = series[Object.keys(series)[0]].length;
+      return Array.from({ length: cfg.slots }, (_, i) => {
+        const row = { t: now - (cfg.slots - 1 - i) * chartStepMs(cfg) };
+        Object.entries(series).forEach(([key, values]) => { row[key] = values[i % length]; });
+        return row;
+      });
+    }
+
+    // Satu slot waktu = satu data. Di slot yang sama nilainya diperbarui; slot baru menambah data
+    // dan membuang yang paling lama.
+    function upsertChartRow(rows, cfg, now, values) {
+      const step = chartStepMs(cfg);
+      const slotOf = (t) => Math.floor(t / step);
+      const slot = slotOf(now);
+      while (rows.length && slotOf(rows[rows.length - 1].t) > slot) rows.pop(); // jam perangkat dimundurkan
+      const last = rows[rows.length - 1];
+      if (last && slotOf(last.t) === slot) {
+        if (Object.keys(values).every((key) => last[key] === values[key])) return false;
+        Object.assign(last, values);
+      } else {
+        rows.push({ t: now, ...values });
+        while (rows.length && (rows.length > cfg.slots || slot - slotOf(rows[0].t) >= cfg.slots)) rows.shift();
+      }
+      return true;
+    }
+
+    // Susun data ke posisi slot. Slot tanpa data (halaman tertutup / offline) dibiarkan kosong.
+    function renderChart(chart, rows, cfg, valueKeys) {
+      const step = chartStepMs(cfg);
+      const slotOf = (t) => Math.floor(t / step);
+      const last = rows[rows.length - 1];
+      const visible = last ? rows.filter((row) => slotOf(last.t) - slotOf(row.t) <= chartSpan(cfg)) : [];
+      const startSlot = visible.length ? slotOf(visible[0].t) : 0;
+      // Kolom awal (kiri data pertama) diisi dari sumbu Y, sehingga x dimulai dari angka negatif.
+      const firstX = -Math.ceil(cfg.perMarker / 2);
+      const used = visible.length
+        ? rows.filter((row) => slotOf(row.t) - startSlot >= firstX) : [];
+      const series = valueKeys.map(() => Array.from(
+        { length: chartSpan(cfg) - firstX + 1 }, (_, i) => ({ x: firstX + i, y: null })));
+      used.forEach((row) => {
+        const i = slotOf(row.t) - startSlot - firstX;
+        valueKeys.forEach((key, k) => {
+          if (series[k][i]) series[k][i].y = Number.isFinite(row[key]) ? row[key] : null;
+        });
+      });
+      // Belum ada data lama: teruskan nilai pertama ke kiri (hanya tampilan, tidak disimpan).
+      series.forEach((data) => {
+        for (let i = -firstX - 1; i >= 0; i--) {
+          if (data[i].y === null) data[i].y = data[i + 1].y;
+        }
+      });
+      chart.$startTime = visible.length ? visible[0].t : null;
+      if (valueKeys.includes('c1')) applyCellVoltageRange(chart, used);
+      series.forEach((data, i) => { chart.data.datasets[i].data = data; });
+      chart.update('none');
+    }
+
+    function renderChartHistories() {
+      renderChart(chartSoc, chartSocHistory, CHART_HISTORY_CONFIG.soc, ['soc']);
+      renderChart(chartCells, chartCellHistory, CHART_HISTORY_CONFIG.cell, ['c1', 'c2']);
+      updateSocMinMaxDisplay();
+    }
+
+    function loadChartHistories(useMock) {
+      const keys = getChartStorageKeys();
+      chartSocHistory = readChartStorage(keys.soc).slice(-CHART_HISTORY_CONFIG.soc.slots);
+      chartCellHistory = readChartStorage(keys.cells).slice(-CHART_HISTORY_CONFIG.cell.slots);
+      if (!useMock) return;
+      if (!chartSocHistory.length) {
+        chartSocHistory = seedMockChartHistory(CHART_HISTORY_CONFIG.soc, { soc: MOCK_STATIC_CHART.soc });
+        writeChartStorage(keys.soc, chartSocHistory);
+      }
+      if (!chartCellHistory.length) {
+        chartCellHistory = seedMockChartHistory(CHART_HISTORY_CONFIG.cell,
+          { c1: MOCK_STATIC_CHART.cell1, c2: MOCK_STATIC_CHART.cell2 });
+        writeChartStorage(keys.cells, chartCellHistory);
+      }
+    }
+
+    function updateSocMinMaxDisplay() {
+      const socMinEl = document.getElementById('socMin');
+      const socMaxEl = document.getElementById('socMax');
+      // Min/Max memakai seluruh buffer SOC lokal (maksimal 36 marker), bukan titik interpolasi.
+      const vals = chartSocHistory.map((row) => row.soc).filter(Number.isFinite);
+      if (!vals.length) {
+        if (socMinEl) socMinEl.textContent = '--%';
+        if (socMaxEl) socMaxEl.textContent = '--%';
+        return;
+      }
+      if (socMinEl) socMinEl.textContent = `${Math.min(...vals)}%`;
+      if (socMaxEl) socMaxEl.textContent = `${Math.max(...vals)}%`;
+    }
+
+    function pushChartHistoryPoint(_ignoredBackendTimestamp, socVal, cell1Val, cell2Val, sampleFlags = {}) {
+      // Jam frontend (lokal perangkat) adalah satu-satunya sumber timestamp grafik.
+      const now = Date.now();
+      const keys = getChartStorageKeys();
+      // null tidak boleh berubah menjadi 0.
+      const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+      let changed = false;
+
+      const socNum = num(socVal);
+      if (sampleFlags.soc === true && socNum !== null) {
+        const values = { soc: Math.max(0, Math.min(100, socNum)) };
+        if (upsertChartRow(chartSocHistory, CHART_HISTORY_CONFIG.soc, now, values)) {
+          writeChartStorage(keys.soc, chartSocHistory);
+          changed = true;
+        }
+      }
+
+      const c1 = num(cell1Val);
+      const c2 = num(cell2Val);
+      if (sampleFlags.cells === true && (c1 !== null || c2 !== null)) {
+        if (upsertChartRow(chartCellHistory, CHART_HISTORY_CONFIG.cell, now, { c1, c2 })) {
+          writeChartStorage(keys.cells, chartCellHistory);
+          changed = true;
+        }
+      }
+
+      if (changed) renderChartHistories();
+    }
+
+    function resetChartsForMode(useMock) {
+      loadChartHistories(Boolean(useMock));
+      renderChartHistories();
+    }
+
+    // =====================================================================
+    // TICK BAR REMAINING CAPACITY & SOH (DENGAN MEMOIZATION)
+    // =====================================================================
     const REMAIN_CAPACITY_TICK_COUNT = 36;
     const REMAIN_CAPACITY_GRADIENT = [
       { pos: 0.00, color: [92, 68, 195] },
@@ -2426,6 +3462,8 @@
       { pos: 0.78, color: [32, 208, 168] },
       { pos: 1.00, color: [58, 162, 248] }
     ];
+    let lastRemainTickKey = '';
+    let lastSohTickKey = '';
 
     function getTickGradientColor(gradient, position) {
       for (let i = 0; i < gradient.length - 1; i++) {
@@ -2441,12 +3479,15 @@
       return gradient[gradient.length - 1].color;
     }
 
-    function getRemainCapacityGradientColor(position) {
-      return getTickGradientColor(REMAIN_CAPACITY_GRADIENT, position);
-    }
-
-    function getSohGradientColor(position) {
-      return getTickGradientColor(SOH_GRADIENT, position);
+    function ensureTickElements(tickBar) {
+      if (tickBar.childElementCount === REMAIN_CAPACITY_TICK_COUNT) return;
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < REMAIN_CAPACITY_TICK_COUNT; i++) {
+        const tick = document.createElement('span');
+        tick.className = 'remain-capacity-tick';
+        frag.appendChild(tick);
+      }
+      tickBar.replaceChildren(frag);
     }
 
     function updateRemainingCapacityUI() {
@@ -2454,26 +3495,21 @@
       const capacityText = document.getElementById('remainCapacityText');
       if (!tickBar || !capacityText) return;
 
-      if (tickBar.childElementCount !== REMAIN_CAPACITY_TICK_COUNT) {
-        tickBar.replaceChildren();
-        for (let i = 0; i < REMAIN_CAPACITY_TICK_COUNT; i++) {
-          const tick = document.createElement('span');
-          tick.className = 'remain-capacity-tick';
-          tickBar.appendChild(tick);
-        }
-      }
+      ensureTickElements(tickBar);
 
-      const remaining = Number(bmsState.remainingCapacity);
-      const fcc = Number(bmsState.fullChargeCapacity);
-      const valid = Number.isFinite(remaining) && remaining >= 0 &&
-                    Number.isFinite(fcc) && fcc > 0;
+      const remaining = toFiniteNumber(bmsState.remainingCapacity);
+      const fcc = toFiniteNumber(bmsState.fullChargeCapacity);
+      const valid = remaining !== null && remaining >= 0 && fcc !== null && fcc > 0;
+      const renderKey = valid ? `${Math.round(remaining)}/${Math.round(fcc)}` : 'invalid';
+      if (renderKey === lastRemainTickKey) return;
+      lastRemainTickKey = renderKey;
 
       if (!valid) {
         capacityText.textContent = '-- / -- mAh';
-        Array.from(tickBar.children).forEach(tick => {
+        for (const tick of tickBar.children) {
           tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
           tick.style.boxShadow = 'none';
-        });
+        }
         tickBar.setAttribute('aria-valuenow', '0');
         return;
       }
@@ -2483,18 +3519,20 @@
       const activeTicks = Math.min(REMAIN_CAPACITY_TICK_COUNT,
         Math.max(0, Math.round(ratio * REMAIN_CAPACITY_TICK_COUNT)));
 
-      Array.from(tickBar.children).forEach((tick, index) => {
+      const children = tickBar.children;
+      for (let index = 0; index < children.length; index++) {
+        const tick = children[index];
         if (index < activeTicks) {
           const position = REMAIN_CAPACITY_TICK_COUNT > 1
             ? index / (REMAIN_CAPACITY_TICK_COUNT - 1) : 0;
-          const [r, g, b] = getRemainCapacityGradientColor(position);
+          const [r, g, b] = getTickGradientColor(REMAIN_CAPACITY_GRADIENT, position);
           tick.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
-          tick.style.boxShadow = `0 0 7px rgba(${r}, ${g}, ${b}, .48)`;
+          tick.style.boxShadow = `0 0 5px rgba(${r}, ${g}, ${b}, .42)`;
         } else {
           tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
           tick.style.boxShadow = 'none';
         }
-      });
+      }
 
       tickBar.setAttribute('aria-valuenow', String(Math.round(ratio * GAUGE_SCALE.percentageMax)));
       tickBar.setAttribute('aria-valuetext', `${Math.round(remaining)} of ${Math.round(fcc)} mAh`);
@@ -2502,8 +3540,8 @@
 
     function updateStateOfHealthUI(sohValue) {
       if (arguments.length > 0) {
-        const parsed = sohValue === null || sohValue === '' ? null : Number(sohValue);
-        bmsState.soh = parsed !== null && Number.isFinite(parsed)
+        const parsed = toFiniteNumber(sohValue);
+        bmsState.soh = parsed !== null
           ? Math.max(0, Math.min(GAUGE_SCALE.percentageMax, parsed))
           : null;
       }
@@ -2512,24 +3550,20 @@
       const sohText = document.getElementById('sohText');
       if (!tickBar || !sohText) return;
 
-      if (tickBar.childElementCount !== REMAIN_CAPACITY_TICK_COUNT) {
-        tickBar.replaceChildren();
-        for (let i = 0; i < REMAIN_CAPACITY_TICK_COUNT; i++) {
-          const tick = document.createElement('span');
-          tick.className = 'remain-capacity-tick';
-          tickBar.appendChild(tick);
-        }
-      }
+      ensureTickElements(tickBar);
 
-      const sohRaw = bmsState.soh === null || bmsState.soh === '' ? NaN : Number(bmsState.soh);
-      const valid = Number.isFinite(sohRaw);
+      const sohRaw = toFiniteNumber(bmsState.soh);
+      const valid = sohRaw !== null;
+      const renderKey = valid ? String(Math.round(sohRaw)) : 'invalid';
+      if (renderKey === lastSohTickKey) return;
+      lastSohTickKey = renderKey;
 
       if (!valid) {
         sohText.textContent = '--%';
-        Array.from(tickBar.children).forEach(tick => {
+        for (const tick of tickBar.children) {
           tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
           tick.style.boxShadow = 'none';
-        });
+        }
         tickBar.setAttribute('aria-valuenow', '0');
         tickBar.setAttribute('aria-valuetext', 'Unavailable');
         return;
@@ -2541,26 +3575,31 @@
       const activeTicks = Math.min(REMAIN_CAPACITY_TICK_COUNT,
         Math.max(0, Math.round(ratio * REMAIN_CAPACITY_TICK_COUNT)));
 
-      Array.from(tickBar.children).forEach((tick, index) => {
+      const children = tickBar.children;
+      for (let index = 0; index < children.length; index++) {
+        const tick = children[index];
         if (index < activeTicks) {
           const position = REMAIN_CAPACITY_TICK_COUNT > 1
             ? index / (REMAIN_CAPACITY_TICK_COUNT - 1) : 0;
-          const [r, g, b] = getSohGradientColor(position);
+          const [r, g, b] = getTickGradientColor(SOH_GRADIENT, position);
           tick.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
-          tick.style.boxShadow = `0 0 7px rgba(${r}, ${g}, ${b}, .48)`;
+          tick.style.boxShadow = `0 0 5px rgba(${r}, ${g}, ${b}, .42)`;
         } else {
           tick.style.backgroundColor = 'rgba(255, 255, 255, .14)';
           tick.style.boxShadow = 'none';
         }
-      });
+      }
 
       tickBar.setAttribute('aria-valuenow', String(Math.round(clampedSoh)));
       tickBar.setAttribute('aria-valuetext', `${Math.round(clampedSoh)} percent`);
     }
 
+    // =====================================================================
+    // PERFORMANCE GAUGES & UI RENDER
+    // =====================================================================
     function updateCurrentGaugeUI() {
       const isAverage = Boolean(bmsState.currentGaugeShowsAverage);
-      const reading = Number(isAverage ? bmsState.averageCurrent : bmsState.current);
+      const reading = toFiniteNumber(isAverage ? bmsState.averageCurrent : bmsState.current);
       const valueEl = document.getElementById('gauge2Val');
       const labelEl = document.getElementById('gauge2Label');
       const unitEl = document.getElementById('gauge2Unit');
@@ -2568,16 +3607,12 @@
       const toggleEl = document.getElementById('currentGaugeToggle');
 
       if (valueEl) {
-        if (Number.isFinite(reading)) {
-          valueEl.textContent = String(Math.abs(Math.round(reading)));
-        } else {
-          valueEl.textContent = '--';
-        }
+        valueEl.textContent = reading !== null ? String(Math.abs(Math.round(reading))) : '--';
       }
       if (labelEl) labelEl.textContent = isAverage ? 'AVG CURRENT' : 'CURRENT';
       if (unitEl) unitEl.textContent = 'mA';
       if (ringEl) {
-        const progress = Number.isFinite(reading)
+        const progress = reading !== null
           ? Math.max(0, Math.min(100, Math.abs(reading) / GAUGE_SCALE.currentMaxMa * 100))
           : 0;
         ringEl.setAttribute('stroke-dasharray', `${progress.toFixed(1)}, 100`);
@@ -2601,9 +3636,9 @@
     }
 
     function gaugeProgress(value, maximum) {
-      const numericValue = Number(value);
-      const numericMaximum = Number(maximum);
-      if (!Number.isFinite(numericValue) || !Number.isFinite(numericMaximum) || numericMaximum <= 0) return 0;
+      const numericValue = toFiniteNumber(value);
+      const numericMaximum = toFiniteNumber(maximum);
+      if (numericValue === null || numericMaximum === null || numericMaximum <= 0) return 0;
       return Math.max(0, Math.min(100, (numericValue / numericMaximum) * 100));
     }
 
@@ -2615,11 +3650,11 @@
     }
 
     function updatePerformanceGaugeUI(tempCelsius) {
-      const voltageMv = Number(bmsState.voltage);
-      const currentMa = Number(bmsState.current);
+      const voltageMv = toFiniteNumber(bmsState.voltage);
+      const currentMa = toFiniteNumber(bmsState.current);
       const voltageValue = document.getElementById('gauge1Val');
       const voltageUnit = document.getElementById('gauge1Unit');
-      if (Number.isFinite(voltageMv)) {
+      if (voltageMv !== null) {
         if (voltageValue) voltageValue.textContent = String(Math.round(voltageMv));
         setGaugeRingProgress('gauge1Circle', voltageMv, GAUGE_SCALE.voltageMaxMv);
       } else if (voltageValue) {
@@ -2628,34 +3663,110 @@
       }
       if (voltageUnit) voltageUnit.textContent = 'mV';
 
-      const powerValue = Number.isFinite(voltageMv) && Number.isFinite(currentMa)
+      const powerValue = voltageMv !== null && currentMa !== null
         ? Math.abs(voltageMv * currentMa) / 1000000
-        : NaN;
+        : null;
       const powerValueEl = document.getElementById('gauge3Val');
       const powerUnitEl = document.getElementById('gauge3Unit');
-      if (powerValueEl) powerValueEl.textContent = Number.isFinite(powerValue) ? String(Math.round(powerValue)) : '--';
+      if (powerValueEl) powerValueEl.textContent = powerValue !== null ? String(Math.round(powerValue)) : '--';
       if (powerUnitEl) powerUnitEl.textContent = 'W';
-      setGaugeRingProgress('gauge3Circle', Number.isFinite(powerValue) ? powerValue : 0, GAUGE_SCALE.powerMaxW);
+      setGaugeRingProgress('gauge3Circle', powerValue !== null ? powerValue : 0, GAUGE_SCALE.powerMaxW);
 
-      const dutyValue = Number(bmsState.dutyCycle);
+      const dutyValue = toFiniteNumber(bmsState.dutyCycle);
       const dutyValueEl = document.getElementById('gauge4Val');
-      if (dutyValueEl) dutyValueEl.textContent = Number.isFinite(dutyValue) ? String(Math.round(dutyValue)) : '--';
-      setGaugeRingProgress('gauge4Circle', Number.isFinite(dutyValue) ? dutyValue : 0, GAUGE_SCALE.percentageMax);
+      if (dutyValueEl) dutyValueEl.textContent = dutyValue !== null ? String(Math.round(dutyValue)) : '--';
+      setGaugeRingProgress('gauge4Circle', dutyValue !== null ? dutyValue : 0, GAUGE_SCALE.percentageMax);
 
       const tempFill = document.getElementById('tempThermoFill');
-      if (tempFill && Number.isFinite(Number(tempCelsius))) {
-        const temperatureProgress = gaugeProgress(Math.max(0, Number(tempCelsius)), GAUGE_SCALE.temperatureMaxC);
-        tempFill.style.height = `${Math.max(3, temperatureProgress)}%`;
+      if (tempFill) {
+        const tempNum = toFiniteNumber(tempCelsius);
+        const temperatureProgress = tempNum !== null
+          ? Math.max(3, gaugeProgress(Math.max(0, tempNum), GAUGE_SCALE.temperatureMaxC))
+          : 0;
+        tempFill.style.height = `${temperatureProgress}%`;
       }
+    }
+
+    function updateCommIndicator(isOk, text) {
+      const statusEl = document.getElementById('commStatusText');
+      const squareEl = document.getElementById('diagnosticLiveSquare');
+      const pollEl = document.getElementById('commPollText');
+      const streamEl = document.getElementById('diagnosticStreamLabel');
+
+      if (statusEl) {
+        statusEl.textContent = text;
+        statusEl.classList.toggle('ok', isOk);
+        statusEl.classList.toggle('err', !isOk);
+      }
+      if (squareEl) {
+        squareEl.classList.toggle('is-alert', !isOk);
+      }
+      if (pollEl) {
+        pollEl.textContent = BACKEND_CONFIG.useMockData
+          ? 'MOCK'
+          : `${Number(BACKEND_CONFIG.p1IntervalMs || 500).toLocaleString('en-US')} ms WS`;
+      }
+      if (streamEl) {
+        streamEl.textContent = BACKEND_CONFIG.useMockData
+          ? 'STATIC MOCK MODE'
+          : (isOk ? 'DIAGNOSTIC STREAM ACTIVE' : 'WAITING FOR ESP32 TELEMETRY');
+      }
+    }
+
+    // Delta SOC per menit = (kapasitas sekarang - kapasitas 1 menit lalu) / FCC x 100.
+    const SOC_DELTA_WINDOW_MS = 60000;
+    let socDeltaSamples = [];
+
+    function recordSocDelta(data) {
+      // Terima juga nama field versi snake_case dari ESP32.
+      const remainingRaw = data.remainingCapacity ?? data.remain_capacity ?? data.remaining_capacity;
+      const fccRaw = data.fullChargeCapacity ?? data.full_charge_capacity ?? data.fcc;
+      if (remainingRaw !== undefined) bmsState.remainingCapacity = remainingRaw;
+      if (fccRaw !== undefined) bmsState.fullChargeCapacity = fccRaw;
+      if (remainingRaw === undefined) return;
+
+      const remaining = toFiniteNumber(bmsState.remainingCapacity);
+      const fcc = toFiniteNumber(bmsState.fullChargeCapacity);
+      if (remaining === null || fcc === null || fcc <= 0) return;
+
+      const now = Date.now();
+      const last = socDeltaSamples[socDeltaSamples.length - 1];
+      if (last && (now - last.t > 90000 || now < last.t)) socDeltaSamples = []; // data sempat terputus
+      socDeltaSamples.push({ t: now, remaining });
+      // Sisakan sampel termuda yang umurnya sudah minimal 1 menit sebagai pembanding.
+      while (socDeltaSamples.length > 1 && now - socDeltaSamples[1].t >= SOC_DELTA_WINDOW_MS) socDeltaSamples.shift();
+
+      const ref = socDeltaSamples[0];
+      const elapsed = now - ref.t;
+      if (elapsed < SOC_DELTA_WINDOW_MS) {
+        bmsState.socDelta = '--';
+        return;
+      }
+      const perMinute = (remaining - ref.remaining) / fcc * 100 * (SOC_DELTA_WINDOW_MS / elapsed);
+      const delta = Math.round(perMinute * 10) / 10;
+      bmsState.socDelta = delta > 0 ? `▲ +${delta.toFixed(1)}%/m`
+        : (delta < 0 ? `▼ ${delta.toFixed(1)}%/m` : '0.0%/m');
+    }
+
+    function renderSocDelta() {
+      const el = document.getElementById('socDelta');
+      const text = bmsState.socDelta || '--';
+      el.textContent = text;
+      el.classList.toggle('text-emerald-400', text.startsWith('▲'));
+      el.classList.toggle('text-red-400', text.startsWith('▼'));
+      el.classList.toggle('text-slate-400', !text.startsWith('▲') && !text.startsWith('▼'));
     }
 
     function updateUI() {
       renderMosfetCards();
-      document.getElementById('socValueDisplay').innerText = `${Math.round(bmsState.soc)}%`;
-      const maxErrorElem = document.getElementById('socMaxError');
-      maxErrorElem.innerText = bmsState.maxError !== null && Number.isFinite(Number(bmsState.maxError))
-        ? `${Number(bmsState.maxError)}%`
-        : '--';
+
+      const socVal = toFiniteNumber(bmsState.soc);
+      document.getElementById('socValueDisplay').textContent = socVal !== null ? `${Math.round(socVal)}%` : '--%';
+      renderSocDelta();
+
+      const maxErrorVal = toFiniteNumber(bmsState.maxError);
+      document.getElementById('socMaxError').textContent = maxErrorVal !== null ? `${maxErrorVal}%` : '--';
+
       updateChargingRecommendationCard();
       updateCellBalancingCard();
       updateCurrentGaugeUI();
@@ -2663,50 +3774,55 @@
       const socTimeEstimate = document.getElementById('socTimeEstimate');
       const socTimeLabel = document.getElementById('socTimeLabel');
       const socModeState = document.getElementById('socModeState');
-      const isTimeToFull = bmsState.avgTimeToFull !== null && bmsState.avgTimeToFull > 0;
-      const remainingMinutes = isTimeToFull ? bmsState.avgTimeToFull : bmsState.avgTimeToEmpty;
-      const modeLabel = Math.abs(bmsState.current) <= 50
-        ? 'Standby'
-        : (bmsState.isCharging ? 'Charging' : 'Discharge');
+      const ttf = toFiniteNumber(bmsState.avgTimeToFull);
+      const tte = toFiniteNumber(bmsState.avgTimeToEmpty);
+      const isTimeToFull = ttf !== null && ttf > 0;
+      const remainingMinutes = isTimeToFull ? ttf : tte;
+      updateSocBatteryStateUI();
 
-      socModeState.innerText = modeLabel;
-      socModeState.className = modeLabel === 'Charging'
-        ? 'font-bold text-emerald-300'
-        : (modeLabel === 'Standby' ? 'font-bold text-amber-300' : 'font-bold text-purple-200');
-
-      socTimeLabel.innerText = isTimeToFull ? 'TIME TO FULL' : 'TIME TO EMPTY';
+      socTimeLabel.textContent = isTimeToFull ? 'TIME TO FULL' : 'TIME TO EMPTY';
       socTimeLabel.className = isTimeToFull
         ? 'text-[9px] font-bold tracking-wider uppercase block text-emerald-300'
         : 'text-[9px] font-bold tracking-wider uppercase block text-purple-200';
-      if (Number.isFinite(remainingMinutes) && remainingMinutes >= 0) {
+      if (remainingMinutes !== null && remainingMinutes >= 0) {
         const totalMinutes = Math.round(remainingMinutes);
         const hours = Math.floor(totalMinutes / 60);
         const minutes = totalMinutes % 60;
-        socTimeEstimate.innerText = `${hours}h ${minutes}m`;
+        socTimeEstimate.textContent = `${hours}h ${minutes}m`;
       } else {
-        socTimeEstimate.innerText = '--';
+        socTimeEstimate.textContent = '--';
       }
 
       updateRemainingCapacityUI();
       updateStateOfHealthUI();
 
-      let tempC = (bmsState.tempRaw * 0.1) - 273.15;
-      document.getElementById('tempCelsiusVal').innerText = `${tempC.toFixed(1)} °C`;
+      const tempRawVal = toFiniteNumber(bmsState.tempRaw);
+      const tempC = tempRawVal !== null ? (tempRawVal * 0.1) - 273.15 : null;
+      document.getElementById('tempCelsiusVal').textContent = tempC !== null ? `${tempC.toFixed(1)} °C` : '-- °C';
       updatePerformanceGaugeUI(tempC);
 
-      document.getElementById('cell1Val').innerText = `${bmsState.cellVoltage1} mV`;
-      document.getElementById('cell2Val').innerText = `${bmsState.cellVoltage2} mV`;
-      const delta = Math.abs(bmsState.cellVoltage1 - bmsState.cellVoltage2);
-      document.getElementById('cellDelta').innerText = `${delta} mV`;
+      const c1 = toFiniteNumber(bmsState.cellVoltage1);
+      const c2 = toFiniteNumber(bmsState.cellVoltage2);
+      document.getElementById('cell1Val').textContent = c1 !== null ? `${Math.round(c1)} mV` : '-- mV';
+      document.getElementById('cell2Val').textContent = c2 !== null ? `${Math.round(c2)} mV` : '-- mV';
+      document.getElementById('cellDelta').textContent = (c1 !== null && c2 !== null)
+        ? `${Math.abs(Math.round(c1 - c2))} mV`
+        : '-- mV';
 
       renderAlarmHexUI();
       renderDiagnosticTable();
-      document.getElementById('lifecycleCycleCountVal').innerText = bmsState.cycleCount.toLocaleString();
+
+      const cyclesVal = toFiniteNumber(bmsState.cycleCount);
+      document.getElementById('lifecycleCycleCountVal').textContent = cyclesVal !== null
+        ? Math.round(cyclesVal).toLocaleString()
+        : '--';
+
+      updateSocMinMaxDisplay();
     }
 
-    // ---------------------------------------------------------------------
-    // ALARM HEXAGON UI (Safety Status & Permanent Failure) & DIAGNOSTIC
-    // ---------------------------------------------------------------------
+    // =====================================================================
+    // ALARM HEXAGON UI & DIAGNOSTIC TABLE
+    // =====================================================================
     function toFiniteNumber(value) {
       if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
       const num = Number(value);
@@ -2838,15 +3954,15 @@
     }
 
     const diagnosticFieldAliases = {
-      maxChgMa: ['maxChgMa', 'max_chg_ma', 'maxChgCurrent', 'max_chg_current'],
-      maxDhgMa: ['maxDhgMa', 'max_dhg_ma', 'maxDhgCurrent', 'max_dhg_current'],
-      maxTempCell: ['maxTempCell', 'max_temp_cell', 'maxTemp', 'max_temp'],
-      minTempCell: ['minTempCell', 'min_temp_cell', 'minTemp', 'min_temp'],
-      cell1Max: ['cell1Max', 'cell1_max', 'cell1MaxMv', 'cell1_max_mv'],
-      cell1Min: ['cell1Min', 'cell1_min', 'cell1MinMv', 'cell1_min_mv'],
-      cell2Max: ['cell2Max', 'cell2_max', 'cell2MaxMv', 'cell2_max_mv'],
-      cell2Min: ['cell2Min', 'cell2_min', 'cell2MinMv', 'cell2_min_mv'],
-      deltaCellMax: ['deltaCellMax', 'delta_cell_max', 'maxDeltaCell', 'max_delta_cell']
+      maxChgMa: ['max_charge_ma', 'maxChgMa', 'max_chg_ma', 'maxChgCurrent', 'max_chg_current'],
+      maxDhgMa: ['max_discharge_ma', 'maxDhgMa', 'max_dhg_ma', 'maxDhgCurrent', 'max_dhg_current'],
+      maxTempCell: ['temp_cell_max_c', 'maxTempCell', 'max_temp_cell', 'maxTemp', 'max_temp'],
+      minTempCell: ['temp_cell_min_c', 'minTempCell', 'min_temp_cell', 'minTemp', 'min_temp'],
+      cell1Max: ['cell1_max_mv', 'cell1Max', 'cell1_max', 'cell1MaxMv'],
+      cell1Min: ['cell1_min_mv', 'cell1Min', 'cell1_min', 'cell1MinMv'],
+      cell2Max: ['cell2_max_mv', 'cell2Max', 'cell2_max', 'cell2MaxMv'],
+      cell2Min: ['cell2_min_mv', 'cell2Min', 'cell2_min', 'cell2MinMv'],
+      deltaCellMax: ['max_delta_cell_mv', 'deltaCellMax', 'delta_cell_max', 'maxDeltaCell']
     };
 
     function setDiagnosticData(values) {
@@ -2916,18 +4032,341 @@
     }
 
     // =====================================================================
-    // BACKEND / ESP32 ENDPOINTS & API BLOCK (1 BLOK TERPUSAT)
+    // PUBLIC API & TRANSPORT TELEMETRY ESP32 (WEBSOCKET / NATIVE BRIDGE)
     // =====================================================================
-    const BACKEND_CONFIG = {
-      telemetryUrl: '/api/bms',       // Endpoint HTTP GET JSON dari ESP32
-      wsUrl: '',                      // Opsional: 'ws://192.168.4.1/ws'
-      pollIntervalMs: 1000,           // Interval polling jika pakai HTTP
-      useSimulation: true             // Ubah ke false saat dihubungkan ke ESP32
-    };
+    let wsInstance = null;
+    let wsReconnectTimerId = null;
 
+    // Lifetime block dibaca sesuai permintaan pengguna saat mencapai bawah halaman.
+    // Protokol command tidak diasumsikan: sediakan handler, payload WebSocket, atau URL khusus.
+    let lifetimeRequestTriggered = false;
+    let lifetimeRequestPendingWs = false;
+    let lifetimeRequestHandler = null;
+    let bottomScrollRaf = 0;
+
+    function lifetimeRequestPayloadText() {
+      const payload = BACKEND_CONFIG.lifetimeRequestPayload;
+      if (payload === null || payload === undefined) return null;
+      return typeof payload === 'string' ? payload : JSON.stringify(payload);
+    }
+
+    function sendPendingLifetimeRequestOverWs() {
+      if (!lifetimeRequestPendingWs || !wsInstance || wsInstance.readyState !== WebSocket.OPEN) return false;
+      const payloadText = lifetimeRequestPayloadText();
+      if (payloadText === null) return false;
+      try {
+        wsInstance.send(payloadText);
+        lifetimeRequestPendingWs = false;
+        console.info('Permintaan lifetime block dikirim melalui WebSocket.');
+        return true;
+      } catch (error) {
+        lifetimeRequestPendingWs = false;
+        console.warn('Permintaan lifetime block gagal dikirim:', error);
+        return false;
+      }
+    }
+
+    function requestLifetimeDataOnce() {
+      if (BACKEND_CONFIG.useMockData) return false;
+      if (lifetimeRequestTriggered) return false;
+      lifetimeRequestTriggered = true; // satu kali per pemuatan halaman; refresh mengizinkan request baru.
+
+      try {
+        if (typeof lifetimeRequestHandler === 'function') {
+          lifetimeRequestHandler();
+          return true;
+        }
+        if (typeof window.requestBmsLifetimeData === 'function') {
+          window.requestBmsLifetimeData();
+          return true;
+        }
+        if (window.Android && typeof window.Android.requestLifetimeData === 'function') {
+          window.Android.requestLifetimeData();
+          return true;
+        }
+
+        const payloadText = lifetimeRequestPayloadText();
+        if (payloadText !== null && BACKEND_CONFIG.wsUrl) {
+          if (wsInstance && wsInstance.readyState === WebSocket.OPEN) {
+            wsInstance.send(payloadText);
+            console.info('Permintaan lifetime block dikirim melalui WebSocket.');
+            return true;
+          }
+          lifetimeRequestPendingWs = true;
+          console.info('Permintaan lifetime block diantrekan menunggu koneksi WebSocket.');
+          return true;
+        }
+
+        console.warn('Lifetime block belum dikirim: wsUrl / lifetimeRequestPayload atau handler backend belum diisi.');
+        return false;
+      } catch (error) {
+        console.warn('Permintaan lifetime block gagal:', error);
+        return false;
+      }
+    }
+
+    function checkBottomAndRequestLifetime() {
+      if (bottomScrollRaf) return;
+      const raf = window.requestAnimationFrame || ((callback) => window.setTimeout(callback, 16));
+      bottomScrollRaf = raf(() => {
+        bottomScrollRaf = 0;
+        const doc = document.documentElement;
+        const body = document.body;
+        const scrollHeight = Math.max(doc.scrollHeight, body ? body.scrollHeight : 0);
+        const scrollTop = window.pageYOffset || doc.scrollTop || 0;
+        if (scrollTop + window.innerHeight >= scrollHeight - 24) requestLifetimeDataOnce();
+      });
+    }
+
+    // Hanya dipicu oleh gerakan pengguna, bukan saat halaman baru dimuat (layout belum jadi).
+    window.addEventListener('scroll', checkBottomAndRequestLifetime, { passive: true });
+    // Layar besar tanpa scrollbar: putaran roda mouse ke bawah dianggap sudah mentok.
+    window.addEventListener('wheel', (event) => {
+      if (event.deltaY > 0) checkBottomAndRequestLifetime();
+    }, { passive: true });
+
+    function applyBmsPayload(data) {
+      if (!data || typeof data !== 'object') return;
+      if (handleTypedTelemetryMessage(data)) return;
+
+      const cbBeforePayload = bmsState.cbActive === true;
+      const operationStatus = data.operationStatus !== undefined ? data.operationStatus :
+        (data.OperationStatus !== undefined ? data.OperationStatus :
+          (data.operation_status !== undefined ? data.operation_status :
+            (data.operationstatus !== undefined ? data.operationstatus :
+              (data['Operation Status'] !== undefined ? data['Operation Status'] : data['operation status']))));
+      if (operationStatus !== undefined) setOperationStatus(operationStatus);
+      if (data.mosfet) setMosfetStatus(data.mosfet);
+      else if (operationStatus === undefined) setMosfetStatus(data);
+
+      if (data.alarm) setAlarmStatus(data.alarm);
+      else if (operationStatus === undefined) setAlarmStatus(data);
+
+      if (data.diagnostic) setDiagnosticData(data.diagnostic);
+      else setDiagnosticData(data);
+
+      // Payload lama juga boleh mengirim CB langsung di root / balancing, tanpa mAh.
+      const directCb = data.CB !== undefined ? data.CB :
+        (data.cb !== undefined ? data.cb : (data.balancing && data.balancing.CB !== undefined
+          ? data.balancing.CB : (data.balancing && data.balancing.cb)));
+      const operationStatusHasCb = operationStatus && typeof operationStatus === 'object' &&
+        ['cb', 'CB', 'cellBalancing', 'cell_balancing', 'balancingActive'].some(key =>
+          Object.prototype.hasOwnProperty.call(operationStatus, key));
+      if ((!operationStatus || (typeof operationStatus === 'object' && !operationStatusHasCb)) && directCb !== undefined) {
+        const cbFlag = normalizeMosfetFlag(directCb);
+        if (cbFlag !== null) {
+          bmsState.cbActive = cbFlag;
+          batteryRuntime.op.hasValue = true;
+          batteryRuntime.op.ok = true;
+          batteryRuntime.op.cb = cbFlag ? 1 : 0;
+          markCbStatusValid(cbFlag ? 1 : 0);
+        }
+      }
+
+      if (data.circleBeat) {
+        updateCircleBeatUI(data.circleBeat.watt, data.circleBeat.protocol);
+      }
+      if (data.soh !== undefined) {
+        updateStateOfHealthUI(data.soh);
+      }
+
+      const rec = data.recommendedCharging || data.chargingRecommendation;
+      if (rec && typeof rec === 'object') {
+        if (rec.voltage !== undefined) bmsState.recommendedCharging.voltage = toFiniteNumber(rec.voltage);
+        if (rec.current !== undefined) bmsState.recommendedCharging.current = toFiniteNumber(rec.current);
+        if (rec.power !== undefined) bmsState.recommendedCharging.power = toFiniteNumber(rec.power);
+      }
+
+      const directFields = [
+        'soc', 'voltage', 'current', 'averageCurrent', 'dutyCycle',
+        'cellVoltage1', 'cellVoltage2', 'cycleCount', 'remainingCapacity',
+        'fullChargeCapacity', 'tempRaw', 'maxError', 'avgTimeToFull', 'avgTimeToEmpty'
+      ];
+      directFields.forEach((key) => {
+        if (data[key] !== undefined) bmsState[key] = data[key];
+      });
+      recordSocDelta(data);
+
+      if (data.current !== undefined) {
+        const currentValue = toFiniteNumber(data.current);
+        if (currentValue !== null) updateCurrentFromTelemetry(data.current_ok !== false, currentValue);
+      } else if (data.current_ma !== undefined) {
+        updateCurrentFromTelemetry(data.current_ok !== false, data.current_ma);
+      }
+      if (data.battery_status_ok !== undefined) batteryRuntime.batteryStatusOk = Boolean(data.battery_status_ok);
+      if (batteryRuntime.batteryStatusOk && data.battery_status !== undefined) {
+        const batteryStatusValue = toFiniteNumber(data.battery_status);
+        if (batteryStatusValue !== null) batteryRuntime.batteryStatus = batteryStatusValue & 0xFFFF;
+      }
+
+      // Dukungan opsional jika ESP32 mengirim suhu langsung dalam Celsius (tempC)
+      if (data.tempRaw === undefined && data.tempC !== undefined) {
+        const tempCNum = toFiniteNumber(data.tempC);
+        bmsState.tempRaw = tempCNum !== null ? Math.round((tempCNum + 273.15) * 10) : null;
+      }
+
+      // Sinkronisasi status isCharging (eksplisit atau diturunkan dari tanda arus)
+      if (typeof data.isCharging === 'boolean') {
+        bmsState.isCharging = data.isCharging;
+      } else if (data.current !== undefined) {
+        const curNum = toFiniteNumber(data.current);
+        if (curNum !== null) bmsState.isCharging = curNum > 50;
+      }
+
+      // Coulomb counting hanya berjalan dengan timestamp MCU yang valid.
+      // Payload tanpa cell1_ts_ms/cell2_ts_ms tetap memperbarui tegangan & indikasi sel tanpa mengarang dt.
+      const hasCellTsPair = Boolean(data.p2_valid) && (
+        hasValidCellTimestampSample(data, 1) ||
+        hasValidCellTimestampSample(data, 2)
+      );
+      const hasP2CellVoltage = Boolean(data.p2_valid) && (
+        (data.cell1_ok && toCellMillivolts(data.cell1_mv) !== null) ||
+        (data.cell2_ok && toCellMillivolts(data.cell2_mv) !== null)
+      );
+      if (hasCellTsPair || hasP2CellVoltage) {
+        integrateBalancingFromSample(data);
+      } else if (cbBeforePayload !== (bmsState.cbActive === true) || data.cellVoltage1 !== undefined || data.cellVoltage2 !== undefined) {
+        const c1 = toCellMillivolts(bmsState.cellVoltage1);
+        const c2 = toCellMillivolts(bmsState.cellVoltage2);
+        const active = batteryRuntime.op.hasValue && batteryRuntime.op.ok &&
+          !batteryRuntime.cbStatusStale && batteryRuntime.op.cb === 1;
+        if (!active) {
+          resetDtTracker();
+          bmsState.balance_stat = 0;
+        } else {
+          bmsState.balance_stat = (c1 !== null && c2 !== null ? (c1 > c2 ? 1 : (c2 > c1 ? 2 : 3)) : 3);
+        }
+        updateCellBalancingCard();
+      }
+      if (!data.circleBeat) syncCircleBeatPower();
+      updateSocBatteryStateUI();
+
+      // Sampel chart hanya diterima untuk field yang benar-benar baru pada payload ini.
+      // Timestamp dibuat di frontend ketika payload diterima, bukan dari data.timestamp backend.
+      const hasNewSocSample = data.soc !== undefined && toFiniteNumber(data.soc) !== null;
+      const hasNewCellSample =
+        (data.cellVoltage1 !== undefined || data.cellVoltage2 !== undefined) ||
+        hasCellTsPair || hasP2CellVoltage;
+      if (hasNewSocSample || hasNewCellSample) {
+        const nextSoc = toFiniteNumber(data.soc);
+        const nextC1 = toFiniteNumber(bmsState.cellVoltage1);
+        const nextC2 = toFiniteNumber(bmsState.cellVoltage2);
+        pushChartHistoryPoint(null, nextSoc, nextC1, nextC2, {
+          soc: hasNewSocSample,
+          cells: hasNewCellSample
+        });
+      }
+
+      updateCommIndicator(true, data.commStatus || 'WS ESP32 OK');
+      updateUI();
+    }
+
+    function stopTelemetryTransport() {
+      resetDtTracker();
+      if (wsReconnectTimerId !== null) {
+        clearTimeout(wsReconnectTimerId);
+        wsReconnectTimerId = null;
+      }
+      if (wsInstance) {
+        const closingSocket = wsInstance;
+        wsInstance = null;
+        try { closingSocket.close(); } catch (_) {}
+      }
+    }
+
+    function connectWebSocketTelemetry() {
+      if (BACKEND_CONFIG.useMockData || BACKEND_CONFIG.useNativeBridgeOnly || !BACKEND_CONFIG.wsUrl) return;
+      try {
+        const socket = new WebSocket(BACKEND_CONFIG.wsUrl);
+        wsInstance = socket;
+        socket.onopen = () => {
+          if (wsInstance !== socket) return;
+          resetDtTracker();
+          updateCommIndicator(true, 'WS ESP32 OK');
+          sendPendingLifetimeRequestOverWs();
+        };
+        socket.onmessage = (event) => {
+          if (wsInstance !== socket) return;
+          try {
+            const payload = JSON.parse(event.data);
+            applyBmsPayload(payload);
+          } catch (parseErr) {
+            console.error('Format JSON WebSocket tidak valid:', parseErr);
+          }
+        };
+        socket.onerror = () => {
+          if (wsInstance !== socket) return;
+          updateCommIndicator(false, 'WS ERROR');
+        };
+        socket.onclose = () => {
+          if (wsInstance !== socket) return;
+          resetDtTracker();
+          wsInstance = null;
+          if (!BACKEND_CONFIG.useMockData && !BACKEND_CONFIG.useNativeBridgeOnly && BACKEND_CONFIG.wsUrl) {
+            updateCommIndicator(false, 'WS RECONNECT...');
+            wsReconnectTimerId = setTimeout(connectWebSocketTelemetry, 2000);
+          }
+        };
+      } catch (err) {
+        updateCommIndicator(false, 'WS FAILED');
+      }
+    }
+
+    function startTelemetryTransport() {
+      stopTelemetryTransport();
+
+      if (BACKEND_CONFIG.useMockData) {
+        updateCommIndicator(true, 'MOCK STATIC');
+        return;
+      }
+
+      if (BACKEND_CONFIG.useNativeBridgeOnly) {
+        updateCommIndicator(false, 'NATIVE BRIDGE');
+        return;
+      }
+
+      if (BACKEND_CONFIG.wsUrl) {
+        updateCommIndicator(false, 'CONNECTING WS...');
+        connectWebSocketTelemetry();
+        return;
+      }
+
+      updateCommIndicator(false, 'NO WS ENDPOINT');
+    }
+
+    function setMockMode(enabled) {
+      BACKEND_CONFIG.useMockData = Boolean(enabled);
+      lastRemainTickKey = '';
+      lastSohTickKey = '';
+      bmsState = createInitialState(BACKEND_CONFIG.useMockData);
+      socDeltaSamples = [];
+      restoreCellBalanceTotals();
+      resetBatteryRuntimeForMode();
+      resetChartsForMode(BACKEND_CONFIG.useMockData);
+      updateCircleBeatUI(bmsState.circleBeatWatt, bmsState.circleBeatProtocol);
+      updateUI();
+      startTelemetryTransport();
+    }
+
+    // Ekspos API global untuk ESP32 / Android WebView evaluateJavascript(...)
     window.BACKEND_CONFIG = BACKEND_CONFIG;
+    window.setMockMode = setMockMode;
+    window.applyBmsPayload = applyBmsPayload;
     window.setMosfetStatus = setMosfetStatus;
     window.getMosfetStatus = getMosfetStatus;
+    window.setOperationStatus = setOperationStatus;
+    window.getCellBalancingTotals = getCellBalancingTotals;
+    window.resetCellBalanceTimestampTracker = resetDtTracker;
+    window.getEstimatedBatteryState = () => batteryRuntime.batteryState;
+    window.setLifetimeDataRequestHandler = (handler) => {
+      lifetimeRequestHandler = typeof handler === 'function' ? handler : null;
+    };
+    window.requestLifetimeDataOnce = requestLifetimeDataOnce;
+    window.hasRequestedLifetimeData = () => lifetimeRequestTriggered;
+    window.getLocalChartHistory = () => ({
+      soc: chartSocHistory.map((row) => ({ ...row })),
+      cells: chartCellHistory.map((row) => ({ ...row }))
+    });
     window.setAlarmStatus = setAlarmStatus;
     window.getAlarmStatus = getAlarmStatus;
     window.setDiagnosticData = setDiagnosticData;
@@ -2938,88 +4377,175 @@
     window.updatePerformanceGaugeUI = updatePerformanceGaugeUI;
     window.renderAlarmHexUI = renderAlarmHexUI;
 
-    // Fungsi opsional: apply 1 paket JSON lengkap dari backend ESP32
-    window.applyBmsPayload = function (data) {
-      if (!data || typeof data !== 'object') return;
-      if (data.mosfet) setMosfetStatus(data.mosfet);
-      if (data.alarm) setAlarmStatus(data.alarm);
-      if (data.diagnostic) setDiagnosticData(data.diagnostic);
-      if (data.circleBeat) updateCircleBeatUI(data.circleBeat.watt, data.circleBeat.protocol);
-      if (data.balancing) updateCellBalancingUI(data.balancing.stat, data.balancing.cell1, data.balancing.cell2);
-      if (data.soh !== undefined) updateStateOfHealthUI(data.soh);
-      Object.assign(bmsState, {
-        ...(data.soc !== undefined ? { soc: data.soc } : {}),
-        ...(data.voltage !== undefined ? { voltage: data.voltage } : {}),
-        ...(data.current !== undefined ? { current: data.current } : {}),
-        ...(data.averageCurrent !== undefined ? { averageCurrent: data.averageCurrent } : {}),
-        ...(data.dutyCycle !== undefined ? { dutyCycle: data.dutyCycle } : {}),
-        ...(data.cellVoltage1 !== undefined ? { cellVoltage1: data.cellVoltage1 } : {}),
-        ...(data.cellVoltage2 !== undefined ? { cellVoltage2: data.cellVoltage2 } : {}),
-        ...(data.cycleCount !== undefined ? { cycleCount: data.cycleCount } : {}),
-        ...(data.remainingCapacity !== undefined ? { remainingCapacity: data.remainingCapacity } : {}),
-        ...(data.fullChargeCapacity !== undefined ? { fullChargeCapacity: data.fullChargeCapacity } : {}),
-        ...(data.tempRaw !== undefined ? { tempRaw: data.tempRaw } : {}),
-        ...(data.maxError !== undefined ? { maxError: data.maxError } : {})
-      });
-      updateUI();
-    };
-    // =====================================================================
-
-    // Simulasi data lokal (otomatis nonaktif jika BACKEND_CONFIG.useSimulation = false)
-    setInterval(() => {
-      if (!BACKEND_CONFIG.useSimulation) return;
-      const cur = new Date();
-      const liveClockEl = document.getElementById('liveClock');
-      if (liveClockEl) liveClockEl.innerText = cur.toTimeString().split(' ')[0] + '.' + String(cur.getMilliseconds()).padStart(3, '0').substring(0, 2);
-
-      if (bmsState.isCharging) {
-        bmsState.soc = Math.min(100, bmsState.soc + 0.15);
-        bmsState.voltage = Math.min(16800, bmsState.voltage + Math.floor(Math.random() * 8));
-        bmsState.current = 2200 + Math.floor(Math.random() * 80);
-        bmsState.averageCurrent = 2150 + Math.floor(Math.random() * 50);
-        bmsState.cellVoltage1 = Math.min(4200, bmsState.cellVoltage1 + Math.floor(Math.random() * 3));
-        bmsState.cellVoltage2 = Math.min(4200, bmsState.cellVoltage2 + Math.floor(Math.random() * 3));
-        if (bmsState.avgTimeToFull > 2) bmsState.avgTimeToFull -= 0.1;
-      } else {
-        bmsState.soc = Math.max(5, bmsState.soc - 0.1);
-        bmsState.voltage = Math.max(14000, bmsState.voltage - Math.floor(Math.random() * 6));
-        bmsState.current = -1400 - Math.floor(Math.random() * 60);
-        bmsState.averageCurrent = -1480 - Math.floor(Math.random() * 40);
-        bmsState.cellVoltage1 = Math.max(3500, bmsState.cellVoltage1 - Math.floor(Math.random() * 2));
-        bmsState.cellVoltage2 = Math.max(3500, bmsState.cellVoltage2 - Math.floor(Math.random() * 2));
-        if (bmsState.avgTimeToEmpty > 5) bmsState.avgTimeToEmpty -= 0.1;
-      }
-
-      bmsState.remainingCapacity = Math.round(
-        Number(bmsState.fullChargeCapacity) * bmsState.soc / 100
-      );
-      bmsState.tempRaw += (Math.random() > 0.5 ? 1 : -1);
-
-      const nowStr = cur.toLocaleTimeString('id-ID', { hour12: false });
-      chartSoc.data.labels.push(nowStr);
-      chartSoc.data.datasets[0].data.push(Math.round(bmsState.soc));
-      if (chartSoc.data.labels.length > 15) {
-        chartSoc.data.labels.shift();
-        chartSoc.data.datasets[0].data.shift();
-      }
-      chartSoc.update('none');
-
-      chartCells.data.labels.push(nowStr);
-      chartCells.data.datasets[0].data.push(bmsState.cellVoltage1);
-      chartCells.data.datasets[1].data.push(bmsState.cellVoltage2);
-      if (chartCells.data.labels.length > 15) {
-        chartCells.data.labels.shift();
-        chartCells.data.datasets[0].data.shift();
-        chartCells.data.datasets[1].data.shift();
-      }
-      chartCells.update('none');
-
-      updateUI();
-    }, 1500);
-
+    // Inisialisasi awal; integrasi mAh baru berjalan setelah sampel backend bertimestamp diterima.
+    updateCellBalancingCard();
+    updateSocBatteryStateUI();
     updateUI();
     updateCircleBeatUI(bmsState.circleBeatWatt, bmsState.circleBeatProtocol);
+    startLifecycleCircleAnimation();
+    // Muat riwayat tersimpan SEBELUM data baru masuk, agar tidak tertimpa.
+    resetChartsForMode(BACKEND_CONFIG.useMockData);
+    startTelemetryTransport();
   </script>
 
+  <!-- Fallback radial animator: independent from telemetry/chart initialization. -->
+  <script>
+  (() => {
+    const root = document.getElementById('lifecycleCircleBeat');
+    const svg = document.getElementById('lifecycleCircleSvg');
+    const barsGroup = document.getElementById('lifecycleCircleOuterBars');
+    const ticksGroup = document.getElementById('lifecycleCircleInnerTicks');
+    if (!root || !svg || !barsGroup) return;
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const CENTER = 250;
+    const RING = 99;
+    const WIDTH = 7;
+    const BASE = [92,42,74,58,86,48,66,36,54,88,38,64,46,78,32,58,72,44,90,52,76,34,62,48,84,40,68,50,82,36,60,44,76,52,68,40];
+    const ease = t => -(Math.cos(Math.PI * t) - 1) / 2;
+    const create = (tag, attrs) => {
+      const node = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      return node;
+    };
+
+    // Reuse bars from the primary code when available; otherwise build them here.
+    let rects = Array.from(barsGroup.querySelectorAll('rect'));
+    if (rects.length !== 36) {
+      while (barsGroup.firstChild) barsGroup.removeChild(barsGroup.firstChild);
+      rects = BASE.map((height, index) => {
+        const angle = index * 10;
+        const rect = create('rect', {
+          x: CENTER - WIDTH / 2,
+          y: CENTER - RING - height,
+          width: WIDTH,
+          height,
+          rx: 1,
+          fill: 'url(#lifecycleCircleBarGradient)',
+          transform: `rotate(${angle} ${CENTER} ${CENTER})`
+        });
+        barsGroup.appendChild(rect);
+        return rect;
+      });
+    }
+
+    if (ticksGroup && ticksGroup.childElementCount === 0) {
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < 54; i++) {
+        const angle = (360 / 54) * i;
+        frag.appendChild(create('line', {
+          x1: CENTER, y1: CENTER - 88, x2: CENTER, y2: CENTER - 81,
+          stroke: '#1c385c', 'stroke-width': 1.5,
+          transform: `rotate(${angle} ${CENTER} ${CENTER})`
+        }));
+      }
+      ticksGroup.appendChild(frag);
+    }
+
+    const heights = rects.map((_, i) => BASE[i]);
+    const active = new Map();
+    let rafId = null;
+    let visible = !document.hidden;
+    let lastFrame = 0;
+
+    function setHeight(index, height) {
+      const rounded = Math.round(height * 10) / 10;
+      rects[index].setAttribute('height', String(rounded));
+      rects[index].setAttribute('y', String(Math.round((CENTER - RING - rounded) * 10) / 10));
+    }
+
+    function chooseIdle() {
+      const candidates = [];
+      for (let i = 0; i < 36; i++) {
+        const prev = (i + 35) % 36;
+        const next = (i + 1) % 36;
+        if (!active.has(i) && !active.has(prev) && !active.has(next)) candidates.push(i);
+      }
+      return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : -1;
+    }
+
+    function spawn(now, stagger = 0) {
+      const index = chooseIdle();
+      if (index < 0) return false;
+      const base = heights[index];
+      active.set(index, {
+        base,
+        peak: Math.min(115, base + 28 + Math.random() * 24),
+        grow: 2000 + Math.random() * 1000,
+        shrink: 2000 + Math.random() * 1000,
+        start: now + stagger
+      });
+      return true;
+    }
+
+    function stop() {
+      if (rafId !== null) {
+        (window.cancelAnimationFrame || window.clearTimeout).call(window, rafId);
+        rafId = null;
+      }
+      if (root.dataset.lifecycleAnimator === 'fallback') delete root.dataset.lifecycleAnimator;
+      active.clear();
+      rects.forEach((_, i) => setHeight(i, heights[i]));
+    }
+
+    function frame(now) {
+      rafId = null;
+      if (!visible || document.hidden) return;
+      // If primary JS becomes active later, hand over cleanly.
+      if (root.dataset.lifecycleAnimator === 'primary') return;
+
+      if (now - lastFrame >= 1000 / 30) {
+        lastFrame = now;
+        while (active.size < 4) {
+          if (!spawn(now, 180 + Math.random() * 620)) break;
+        }
+        active.forEach((anim, index) => {
+          if (now < anim.start) return;
+          const elapsed = now - anim.start;
+          if (elapsed < anim.grow) {
+            const t = ease(elapsed / anim.grow);
+            setHeight(index, anim.base + (anim.peak - anim.base) * t);
+          } else if (elapsed < anim.grow + anim.shrink) {
+            const t = ease((elapsed - anim.grow) / anim.shrink);
+            setHeight(index, anim.peak - (anim.peak - anim.base) * t);
+          } else {
+            setHeight(index, anim.base);
+            active.delete(index);
+          }
+        });
+      }
+      rafId = (window.requestAnimationFrame || (fn => window.setTimeout(() => fn(performance.now()), 33)))(frame);
+    }
+
+    function start() {
+      if (!visible || document.hidden || rafId !== null) return;
+      if (root.dataset.lifecycleAnimator === 'primary') return;
+      root.dataset.lifecycleAnimator = 'fallback';
+      const now = performance.now();
+      let stagger = 0;
+      while (active.size < 4) {
+        if (!spawn(now, stagger)) break;
+        stagger += 650;
+      }
+      rafId = (window.requestAnimationFrame || (fn => window.setTimeout(() => fn(performance.now()), 33)))(frame);
+    }
+
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        visible = entries.some(entry => entry.isIntersecting);
+        if (visible) start(); else stop();
+      }, { threshold: 0 });
+      observer.observe(root);
+    }
+    document.addEventListener('visibilitychange', () => {
+      visible = !document.hidden;
+      if (visible) start(); else stop();
+    });
+    window.addEventListener('pageshow', start);
+    window.addEventListener('pagehide', stop);
+
+    if (root.dataset.lifecycleAnimator !== 'primary') start();
+  })();
+  </script>
 
 </body></html>
