@@ -118,7 +118,7 @@
   </defs>
   <rect x="16" y="64" width="200" height="128" rx="16"/>
   <line x1="244" y1="96" x2="244" y2="160"/>
-  <rect class="socBatteryFill" x="40" y="88" width="0" height="80" fill="currentColor" stroke="none" clip-path="url(#socBatteryClip)"/>
+  <rect id="socBatteryFill" class="socBatteryFill" x="40" y="88" width="0" height="80" fill="currentColor" stroke="none" clip-path="url(#socBatteryClip)"/>
 </svg>
 State of Charge
 </span>
@@ -207,9 +207,16 @@ State of Charge
   <span class="mt-2.5 text-[10px] sm:text-xs font-extrabold tracking-wider text-white uppercase drop-shadow whitespace-nowrap" id="gauge2Label">CURRENT</span>
   <span class="text-[9px] font-mono text-pink-200/80" id="gauge2Unit">mA</span>
 </button>
-<div class="flex flex-col items-center">
-<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2">
-<svg class="w-full h-full" viewBox="0 0 36 36">
+<button
+  type="button"
+  id="powerGaugeToggle"
+  class="group flex flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center text-white cursor-pointer select-none transition-transform duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-200 focus-visible:ring-offset-4 focus-visible:ring-offset-transparent"
+  aria-pressed="false"
+  aria-label="WATT. Klik untuk menampilkan 2 angka desimal."
+  title="Ketuk untuk menampilkan 2 angka desimal"
+>
+<span class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2">
+<svg class="w-full h-full" viewBox="0 0 36 36" aria-hidden="true">
 <defs>
   <linearGradient id="gauge3Gradient" x1="0%" y1="0%" x2="100%" y2="100%">
     <stop offset="0%" stop-color="#06b6d4" stop-opacity="1"/>
@@ -220,13 +227,13 @@ State of Charge
 <path class="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
 <path id="gauge3Circle" class="text-cyan-500 gauge-ring-transition" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="url(#gauge3Gradient)" stroke-dasharray="23, 100" stroke-linecap="round" stroke-width="3.8"></path>
 </svg>
-<div class="absolute inset-0 flex items-center justify-center text-center">
+<span class="absolute inset-0 flex items-center justify-center text-center">
 <span class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 tracking-tight leading-none tabular-nums" id="gauge3Val">23</span>
-</div>
-</div>
+</span>
+</span>
 <span class="mt-2.5 text-xs sm:text-sm font-extrabold tracking-wider text-white uppercase drop-shadow">WATT</span>
 <span class="text-[9px] font-mono text-pink-200/80" id="gauge3Unit">W</span>
-</div>
+</button>
 <div class="flex flex-col items-center">
 <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-xl shadow-black/40 flex items-center justify-center relative p-2">
 <svg class="w-full h-full" viewBox="0 0 36 36">

@@ -286,6 +286,7 @@
         current: null,
         averageCurrent: null,
         currentGaugeShowsAverage: false,
+        powerGaugeShowsDecimal: false,
         dutyCycle: 0,
         cellVoltage1: null,
         cellVoltage2: null,
@@ -334,6 +335,7 @@
       return {
         ...MOCK_STATIC_STATE,
         currentGaugeShowsAverage: false,
+        powerGaugeShowsDecimal: false,
         recommendedCharging: { ...MOCK_STATIC_STATE.recommendedCharging },
         alarm: { ...MOCK_STATIC_STATE.alarm },
         diagnostic: { ...MOCK_STATIC_STATE.diagnostic },
@@ -1876,6 +1878,51 @@
       });
     }
 
+    // Lingkaran WATT: default bulat, diketuk menampilkan 2 angka desimal.
+    function updatePowerGaugeUI() {
+      const showDecimal = Boolean(bmsState.powerGaugeShowsDecimal);
+      const voltageMv = toFiniteNumber(bmsState.voltage);
+      const currentMa = toFiniteNumber(bmsState.current);
+      const power = voltageMv !== null && currentMa !== null
+        ? Math.abs(voltageMv * currentMa) / 1000000
+        : null;
+      const text = power === null ? '--'
+        : (showDecimal ? power.toFixed(2) : String(Math.round(power)));
+
+      const valueEl = document.getElementById('gauge3Val');
+      if (valueEl) {
+        valueEl.textContent = text;
+        // Kecilkan font agar angka desimal tetap muat di dalam lingkaran.
+        const isLong = text.length > 5;
+        const isMedium = showDecimal && !isLong;
+        valueEl.classList.toggle('text-2xl', !showDecimal);
+        valueEl.classList.toggle('sm:text-3xl', !showDecimal);
+        valueEl.classList.toggle('text-xl', isMedium);
+        valueEl.classList.toggle('sm:text-2xl', isMedium);
+        valueEl.classList.toggle('text-lg', isLong);
+        valueEl.classList.toggle('sm:text-xl', isLong);
+      }
+      const unitEl = document.getElementById('gauge3Unit');
+      if (unitEl) unitEl.textContent = 'W';
+      setGaugeRingProgress('gauge3Circle', power !== null ? power : 0, GAUGE_SCALE.powerMaxW);
+
+      const toggleEl = document.getElementById('powerGaugeToggle');
+      if (toggleEl) {
+        const action = showDecimal ? 'menyembunyikan desimal' : 'menampilkan 2 angka desimal';
+        toggleEl.setAttribute('aria-pressed', String(showDecimal));
+        toggleEl.setAttribute('aria-label', `Watt: ${text} W. Ketuk untuk ${action}.`);
+        toggleEl.title = `Ketuk untuk ${action}`;
+      }
+    }
+
+    const powerGaugeToggle = document.getElementById('powerGaugeToggle');
+    if (powerGaugeToggle) {
+      powerGaugeToggle.addEventListener('click', () => {
+        bmsState.powerGaugeShowsDecimal = !bmsState.powerGaugeShowsDecimal;
+        updatePowerGaugeUI();
+      });
+    }
+
     function gaugeProgress(value, maximum) {
       const numericValue = toFiniteNumber(value);
       const numericMaximum = toFiniteNumber(maximum);
@@ -1904,14 +1951,7 @@
       }
       if (voltageUnit) voltageUnit.textContent = 'mV';
 
-      const powerValue = voltageMv !== null && currentMa !== null
-        ? Math.abs(voltageMv * currentMa) / 1000000
-        : null;
-      const powerValueEl = document.getElementById('gauge3Val');
-      const powerUnitEl = document.getElementById('gauge3Unit');
-      if (powerValueEl) powerValueEl.textContent = powerValue !== null ? String(Math.round(powerValue)) : '--';
-      if (powerUnitEl) powerUnitEl.textContent = 'W';
-      setGaugeRingProgress('gauge3Circle', powerValue !== null ? powerValue : 0, GAUGE_SCALE.powerMaxW);
+      updatePowerGaugeUI();
 
       const dutyValue = toFiniteNumber(bmsState.dutyCycle);
       const dutyValueEl = document.getElementById('gauge4Val');
@@ -2008,6 +2048,14 @@
       fillEl.setAttribute('width', fillWidth.toFixed(1));
     }
     
+    // Di bawah 25 jam: jam & menit. Mulai 25 jam: hari, jam, menit.
+    function formatDuration(totalMinutes) {
+      const minutes = totalMinutes % 60;
+      const totalHours = Math.floor(totalMinutes / 60);
+      if (totalHours < 25) return `${totalHours}h ${minutes}m`;
+      return `${Math.floor(totalHours / 24)}d ${totalHours % 24}h ${minutes}m`;
+    }
+
     function updateUI() {
       renderMosfetCards();
 
@@ -2038,9 +2086,7 @@
         : 'text-[9px] font-bold tracking-wider uppercase block text-purple-200';
       if (remainingMinutes !== null && remainingMinutes >= 0) {
         const totalMinutes = Math.round(remainingMinutes);
-        const hours = Math.floor(totalMinutes / 60);
-        const minutes = totalMinutes % 60;
-        socTimeEstimate.textContent = `${hours}h ${minutes}m`;
+        socTimeEstimate.textContent = formatDuration(totalMinutes);
       } else {
         socTimeEstimate.textContent = '--';
       }
