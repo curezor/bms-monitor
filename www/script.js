@@ -181,13 +181,16 @@
     // =====================================================================
     // KONFIGURASI BACKEND ESP32 & MODE MOCK STATIS (1 BLOK TERPUSAT)
     // =====================================================================
+    // Alamat ESP32: [0] = IP di router (WiFi rumah), [1] = mode AP.
+    const WS_URLS = ['ws://192.168.6.110/ws', 'ws://192.168.4.1/ws'];
+
     const BACKEND_CONFIG = {
       // false = otomatis terhubung ke WebSocket ESP32 (/ws).
       // true  = tampilkan angka & grafik statis offline tanpa koneksi ESP32.
       useMockData: false,
 
       // Endpoint tunggal WebSocket backend ESP32 (tanpa HTTP /api/bms atau /api/lifetime).
-      wsUrl: 'ws://192.168.4.1/ws',
+      wsUrl: WS_URLS[0],
 
       // Default label header commPollText; otomatis menyesuaikan sampling_ms dari backend
       // (mis. 300 ms pada backend v3 atau 500 ms pada backend v4).
@@ -2553,8 +2556,12 @@
       try {
         const socket = new WebSocket(BACKEND_CONFIG.wsUrl);
         wsInstance = socket;
+        let opened = false;
+        const connectTimer = setTimeout(() => socket.close(), 4000);
         socket.onopen = () => {
+          clearTimeout(connectTimer);
           if (wsInstance !== socket) return;
+          opened = true;
           updateCommIndicator(true, 'WS ESP32 OK');
           sendPendingLifetimeRequestOverWs();
         };
@@ -2572,8 +2579,12 @@
           updateCommIndicator(false, 'WS ERROR');
         };
         socket.onclose = () => {
+          clearTimeout(connectTimer);
           if (wsInstance !== socket) return;
           wsInstance = null;
+          if (!opened) { // gagal tersambung: coba alamat berikutnya
+            BACKEND_CONFIG.wsUrl = WS_URLS[(WS_URLS.indexOf(BACKEND_CONFIG.wsUrl) + 1) % WS_URLS.length];
+          }
           if (!BACKEND_CONFIG.useMockData && !BACKEND_CONFIG.useNativeBridgeOnly && BACKEND_CONFIG.wsUrl) {
             updateCommIndicator(false, 'WS RECONNECT...');
             wsReconnectTimerId = setTimeout(connectWebSocketTelemetry, 2000);
