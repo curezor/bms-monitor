@@ -1053,26 +1053,17 @@
           syncCircleBeatPower();
         }
 
-        // Ambil FCC lebih awal jika tersedia di paket yang sama agar recordSocDelta langsung punya pembagi.
-        let sampleFcc = null;
         if (msg.p5_valid && msg.fcc_ok) {
           const fcc = toFiniteNumber(msg.fcc);
-          if (fcc !== null) {
-            bmsState.fullChargeCapacity = fcc;
-            sampleFcc = fcc;
-          }
+          if (fcc !== null) bmsState.fullChargeCapacity = fcc;
         }
 
         if (msg.p2_valid) {
           if (msg.remain_cap_ok) {
             const remainCap = toFiniteNumber(msg.remain_cap);
-            if (remainCap !== null) {
-              const deltaPayload = sampleFcc !== null
-                ? { remainingCapacity: remainCap, fullChargeCapacity: sampleFcc }
-                : { remainingCapacity: remainCap };
-              recordSocDelta(deltaPayload);
-            }
+            if (remainCap !== null) bmsState.remainingCapacity = remainCap;
           }
+          applySocRate(msg.soc_rate_ok, msg.soc_rate);
 
           if (msg.temp_ok) {
             const tempRaw = toFiniteNumber(msg.temp_01k);
@@ -1997,37 +1988,14 @@
       }
     }
 
-    // Delta SOC per menit = (kapasitas sekarang - kapasitas 1 menit lalu) / FCC x 100.
-    const SOC_DELTA_WINDOW_MS = 60000;
-    let socDeltaSamples = [];
-
-    function recordSocDelta(data) {
-      // Terima juga nama field versi snake_case dari ESP32.
-      const remainingRaw = data.remainingCapacity ?? data.remain_capacity ?? data.remaining_capacity;
-      const fccRaw = data.fullChargeCapacity ?? data.full_charge_capacity ?? data.fcc;
-      if (remainingRaw !== undefined) bmsState.remainingCapacity = remainingRaw;
-      if (fccRaw !== undefined) bmsState.fullChargeCapacity = fccRaw;
-      if (remainingRaw === undefined) return;
-
-      const remaining = toFiniteNumber(bmsState.remainingCapacity);
-      const fcc = toFiniteNumber(bmsState.fullChargeCapacity);
-      if (remaining === null || fcc === null || fcc <= 0) return;
-
-      const now = Date.now();
-      const last = socDeltaSamples[socDeltaSamples.length - 1];
-      if (last && (now - last.t > 90000 || now < last.t)) socDeltaSamples = []; // data sempat terputus
-      socDeltaSamples.push({ t: now, remaining });
-      // Sisakan sampel termuda yang umurnya sudah minimal 1 menit sebagai pembanding.
-      while (socDeltaSamples.length > 1 && now - socDeltaSamples[1].t >= SOC_DELTA_WINDOW_MS) socDeltaSamples.shift();
-
-      const ref = socDeltaSamples[0];
-      const elapsed = now - ref.t;
-      if (elapsed < SOC_DELTA_WINDOW_MS) {
+    // Laju SOC per menit diukur di ESP32 (soc_rate, %/menit); frontend hanya menampilkan.
+    function applySocRate(rateOk, rate) {
+      const value = rateOk ? toFiniteNumber(rate) : null;
+      if (value === null) {
         bmsState.socDelta = '--';
         return;
       }
-      const perMinute = (remaining - ref.remaining) / fcc * 100 * (SOC_DELTA_WINDOW_MS / elapsed);
-      const delta = Math.round(perMinute * 10) / 10;
+      const delta = Math.round(value * 10) / 10;
       bmsState.socDelta = delta > 0 ? `▲ +${delta.toFixed(1)}%/m`
         : (delta < 0 ? `▼ ${delta.toFixed(1)}%/m` : '0.0%/m');
     }
@@ -2485,7 +2453,7 @@
       directFields.forEach((key) => {
         if (data[key] !== undefined) bmsState[key] = data[key];
       });
-      recordSocDelta(data);
+      if (data.soc_rate_ok !== undefined) applySocRate(data.soc_rate_ok, data.soc_rate);
 
       if (data.current !== undefined) {
         const currentValue = toFiniteNumber(data.current);
@@ -2622,7 +2590,6 @@
       lastRemainTickKey = '';
       lastSohTickKey = '';
       bmsState = createInitialState(BACKEND_CONFIG.useMockData);
-      socDeltaSamples = [];
       resetBatteryRuntimeForMode();
       resetChartsForMode(BACKEND_CONFIG.useMockData);
       updateCircleBeatUI(bmsState.circleBeatWatt, bmsState.circleBeatProtocol);
