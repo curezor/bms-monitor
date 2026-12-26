@@ -2374,15 +2374,16 @@
       if (!meta || !state || !msg || typeof msg !== 'object') return;
 
       state.loading = false;
-      if (msg.status !== 'success') {
-        state.errorText = 'READ ERR';
-        renderProtectionBanner(targetKey);
-        return;
+      if (msg.ok !== true && msg.status !== 'success') {
+      state.errorText = 'READ ERR';
+      renderProtectionBanner(targetKey);
+      return;
       }
 
-      const regs = msg.registers && typeof msg.registers === 'object' ? msg.registers : {};
-      const alertBits = regs[meta.alertReg] && regs[meta.alertReg].bits;
-      const statusBits = regs[meta.statusReg] && regs[meta.statusReg].bits;
+const prefix = targetKey === 'ss' ? 'safety' : 'pf';
+const regs = msg.registers || {};
+const alertBits = msg[`${prefix}_alert`] || regs[meta.alertReg]?.bits;
+const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
 
       state.total = toFiniteNumber(msg[meta.totalKey]);
       state.safe = toFiniteNumber(msg[meta.safeKey]);
