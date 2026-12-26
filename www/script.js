@@ -1160,7 +1160,16 @@
             { soc: hasNewSoc, cells: hasNewCells }
           );
         }
+      } else if (msg.type === 'safety_protection') {
+        handleProtectionResponse('ss', msg);
+        updateCommIndicator(true, 'WS ESP32 OK');
+        return true;
+      } else if (msg.type === 'pf_protection') {
+        handleProtectionResponse('pf', msg);
+        updateCommIndicator(true, 'WS ESP32 OK');
+        return true;
       } else if (msg.type === 'lifetime') {
+
         if (msg.ok === true) {
           setDiagnosticData(msg);
         } else {
@@ -2120,50 +2129,432 @@
       return `${num.toFixed(1)} °C`;
     }
 
+    // =====================================================================
+    // PROTECTION BANNER (SS & PF): MAILBOX, COOLDOWN 5S, PAGING & SCORE
+    // =====================================================================
+    const PROTECTION_COOLDOWN_MS = 5000;
+
+    const PROTECTION_PAGE_GROUPS = Object.freeze({
+      ss: [
+        { title: 'VOLTAGE',  keys: ['CUV', 'CUVC', 'COV', 'CHGV'] },
+        { title: 'CURRENT',  keys: ['OCC1', 'OCC2', 'OCD1', 'OCD2', 'OC', 'CHGC', 'PCHGC', 'OVC'] },
+        { title: 'SHORT/LD', keys: ['AOLD', 'AOLDL', 'ASCC', 'ASCCL', 'ASCD', 'ASCDL', 'SCD', 'SCC', 'OCDL'] },
+        { title: 'TEMP',     keys: ['OTC', 'OTD', 'OTF', 'UTC', 'UTD'] },
+        { title: 'SYSTEM',   keys: ['PTO', 'PTOS', 'CTO', 'CTOS', 'HWD'] }
+      ],
+      pf: [
+        { title: 'VOLTAGE',  keys: ['SUV', 'SOV', 'SOVP', 'VIMR', 'VIMA', 'OPNCELL'] },
+        { title: 'CURRENT',  keys: ['SOCC', 'SOCD', 'SCD', 'SCC', 'OC'] },
+        { title: 'TEMP',     keys: ['SOT', 'SOTF', 'TS1', 'TS2', 'TS3', 'TS4'] },
+        { title: 'FET/FUSE', keys: ['CFETF', 'DFETF', 'FUSE', '2LVL', 'PTC', 'CB', 'QIM'] },
+        { title: 'HW/MEM',   keys: ['AFER', 'AFEC', 'IFC', 'DFW', 'DFR'] }
+      ]
+    });
+
+    const PROTECTION_META = Object.freeze({
+      ss: {
+        cmd: 'get_safety_protection',
+        placeholder: 'CHECK',
+        alertReg: 'SafetyAlert',
+        statusReg: 'SafetyStatus',
+        totalKey: 'safety_bits_total',
+        safeKey: 'safety_bits_safe',
+        activeKey: 'safety_bits_active',
+        scoreKey: 'ss_score',
+        hexId: 'safetyStatusHex',
+        bannerId: 'safetyStatusBanner',
+        wattWrapId: 'safetyStatusWattWrap',
+        scoreId: 'safetyStatusScore',
+        summaryId: 'safetyStatusSummary',
+        pagerId: 'safetyStatusPager',
+        pageNumId: 'safetyStatusPageNum',
+        listId: 'safetyStatusBannerList'
+      },
+      pf: {
+        cmd: 'get_pf_protection',
+        placeholder: 'SCAN',
+        alertReg: 'PFAlert',
+        statusReg: 'PFStatus',
+        totalKey: 'pf_bits_total',
+        safeKey: 'pf_bits_safe',
+        activeKey: 'pf_bits_active',
+        scoreKey: 'pf_score',
+        hexId: 'pfStatusHex',
+        bannerId: 'pfStatusBanner',
+        wattWrapId: 'pfStatusWattWrap',
+        scoreId: 'pfStatusScore',
+        summaryId: 'pfStatusSummary',
+        pagerId: 'pfStatusPager',
+        pageNumId: 'pfStatusPageNum',
+        listId: 'pfStatusBannerList'
+      }
+    });
+
+    function createProtectionChannelState() {
+      return {
+        hasLoaded: false,
+        loading: false,
+        errorText: '',
+        lastRequestAt: 0,
+        score: null,
+        total: null,
+        safe: null,
+        active: null,
+        pages: [],
+        pageIndex: 0
+      };
+    }
+
+    const protectionState = {
+      ss: createProtectionChannelState(),
+      pf: createProtectionChannelState()
+    };
+
+    function formatProtectionScore(value) {
+      const num = toFiniteNumber(value);
+      if (num === null) return null;
+      const clamped = Math.max(0, Math.min(100, num));
+      const rounded = Math.round(clamped * 10) / 10;
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+    }
+
+    function buildProtectionPages(targetKey, alertBits, statusBits) {
+      const aObj = alertBits && typeof alertBits === 'object' ? alertBits : {};
+      const sObj = statusBits && typeof statusBits === 'object' ? statusBits : {};
+      const groups = PROTECTION_PAGE_GROUPS[targetKey] || [];
+      const usedAlert = new Set();
+      const usedStatus = new Set();
+
+      const aEntries = Object.entries(aObj);
+      const sEntries = Object.entries(sObj);
+      const pages = [];
+
+      groups.forEach((group) => {
+        const keySet = new Set(group.keys);
+        const alertItems = [];
+        const statusItems = [];
+
+        aEntries.forEach(([k, v]) => {
+          if (keySet.has(k.toUpperCase())) {
+            usedAlert.add(k);
+            alertItems.push([k, Number(v) ? 1 : 0]);
+          }
+        });
+        sEntries.forEach(([k, v]) => {
+          if (keySet.has(k.toUpperCase())) {
+            usedStatus.add(k);
+            statusItems.push([k, Number(v) ? 1 : 0]);
+          }
+        });
+
+        if (alertItems.length || statusItems.length) {
+          pages.push({ title: group.title, alertItems, statusItems });
+        }
+      });
+
+      // Fallback agar bit tambahan dari backend tetap tampil walau tidak ada di daftar grup.
+      const otherAlert = aEntries
+        .filter(([k]) => !usedAlert.has(k))
+        .map(([k, v]) => [k, Number(v) ? 1 : 0]);
+      const otherStatus = sEntries
+        .filter(([k]) => !usedStatus.has(k))
+        .map(([k, v]) => [k, Number(v) ? 1 : 0]);
+      if (otherAlert.length || otherStatus.length) {
+        pages.push({ title: 'OTHER', alertItems: otherAlert, statusItems: otherStatus });
+      }
+
+      return pages;
+    }
+
+    function renderProtectionScoreHex(targetKey) {
+      const meta = PROTECTION_META[targetKey];
+      const state = protectionState[targetKey];
+      const scoreEl = document.getElementById(meta.scoreId);
+      const wrapEl = document.getElementById(meta.wattWrapId);
+      if (!scoreEl) return;
+
+      const formattedScore = state.hasLoaded ? formatProtectionScore(state.score) : null;
+      const showPlaceholder = formattedScore === null;
+
+      scoreEl.textContent = showPlaceholder ? meta.placeholder : formattedScore;
+      if (wrapEl) wrapEl.classList.toggle('is-placeholder', showPlaceholder);
+    }
+
+    function renderProtectionBanner(targetKey) {
+      const meta = PROTECTION_META[targetKey];
+      const state = protectionState[targetKey];
+      const summaryEl = document.getElementById(meta.summaryId);
+      const pagerEl = document.getElementById(meta.pagerId);
+      const pageNumEl = document.getElementById(meta.pageNumId);
+      const listEl = document.getElementById(meta.listId);
+      if (!summaryEl || !pagerEl || !pageNumEl || !listEl) return;
+
+      // Belum ada data sukses: tampilkan loading / error sementara.
+      if (!state.hasLoaded) {
+        summaryEl.replaceChildren();
+        pagerEl.hidden = true;
+        const msg = document.createElement('div');
+        msg.className = state.errorText ? 'hex-banner-state is-err' : 'hex-banner-state';
+        msg.textContent = state.loading ? 'SCANNING...' : (state.errorText || 'TAP HEX');
+        listEl.replaceChildren(msg);
+        return;
+      }
+
+      // Ringkasan total / safe / active
+      const summaryFrag = document.createDocumentFragment();
+      const rowSafe = document.createElement('div');
+      rowSafe.className = 'hex-banner-row';
+      rowSafe.innerHTML = `<span class="hex-banner-label">SAFE</span><span class="hex-banner-val">${state.safe ?? '--'}/${state.total ?? '--'}</span>`;
+
+      const rowAct = document.createElement('div');
+      rowAct.className = (state.active || 0) > 0 ? 'hex-banner-row is-active' : 'hex-banner-row';
+      rowAct.innerHTML = `<span class="hex-banner-label">ACTIVE</span><span class="hex-banner-val">${state.active ?? 0}</span>`;
+      summaryFrag.append(rowSafe, rowAct);
+      summaryEl.replaceChildren(summaryFrag);
+
+      const totalPages = state.pages.length;
+      if (!totalPages) {
+        pagerEl.hidden = true;
+        const empty = document.createElement('div');
+        empty.className = 'hex-banner-state';
+        empty.textContent = 'NO DATA';
+        listEl.replaceChildren(empty);
+        return;
+      }
+
+      if (state.pageIndex >= totalPages) state.pageIndex = 0;
+      const page = state.pages[state.pageIndex];
+
+      pagerEl.hidden = false;
+      pageNumEl.textContent = `${state.pageIndex + 1}/${totalPages}`;
+      pagerEl.querySelectorAll('.hex-banner-nav').forEach((btn) => {
+        btn.disabled = totalPages <= 1;
+      });
+
+      const frag = document.createDocumentFragment();
+
+      const catEl = document.createElement('div');
+      catEl.className = 'hex-banner-cat';
+      catEl.textContent = page.title;
+      frag.appendChild(catEl);
+
+      const appendSection = (subtitle, items) => {
+        if (!items.length) return;
+        const subEl = document.createElement('div');
+        subEl.className = 'hex-banner-subtitle';
+        subEl.textContent = subtitle;
+        frag.appendChild(subEl);
+
+        items.forEach(([label, val]) => {
+          const row = document.createElement('div');
+          row.className = val ? 'hex-banner-row is-active' : 'hex-banner-row';
+
+          const kEl = document.createElement('span');
+          kEl.className = 'hex-banner-label';
+          kEl.textContent = `${label}:`;
+
+          const vEl = document.createElement('span');
+          vEl.className = 'hex-banner-val';
+          vEl.textContent = String(val);
+
+          row.append(kEl, vEl);
+          frag.appendChild(row);
+        });
+      };
+
+      appendSection('ALERT', page.alertItems);
+      appendSection('STATUS', page.statusItems);
+
+      listEl.replaceChildren(frag);
+    }
+
+    function handleProtectionResponse(targetKey, msg) {
+      const meta = PROTECTION_META[targetKey];
+      const state = protectionState[targetKey];
+      if (!meta || !state || !msg || typeof msg !== 'object') return;
+
+      state.loading = false;
+      if (msg.status !== 'success') {
+        state.errorText = 'READ ERR';
+        renderProtectionBanner(targetKey);
+        return;
+      }
+
+      const regs = msg.registers && typeof msg.registers === 'object' ? msg.registers : {};
+      const alertBits = regs[meta.alertReg] && regs[meta.alertReg].bits;
+      const statusBits = regs[meta.statusReg] && regs[meta.statusReg].bits;
+
+      state.total = toFiniteNumber(msg[meta.totalKey]);
+      state.safe = toFiniteNumber(msg[meta.safeKey]);
+      state.active = toFiniteNumber(msg[meta.activeKey]);
+      state.score = toFiniteNumber(msg[meta.scoreKey]);
+      state.pages = buildProtectionPages(targetKey, alertBits, statusBits);
+      if (state.pageIndex >= state.pages.length) state.pageIndex = 0;
+      state.errorText = '';
+      state.hasLoaded = true;
+
+      renderAlarmHexUI();
+      renderProtectionBanner(targetKey);
+    }
+
+    function requestProtectionData(targetKey) {
+      const meta = PROTECTION_META[targetKey];
+      const state = protectionState[targetKey];
+      if (!meta || !state) return false;
+
+      const now = Date.now();
+      if (state.lastRequestAt > 0 && (now - state.lastRequestAt) < PROTECTION_COOLDOWN_MS) {
+        return false; // Masih dalam cooldown 5 detik
+      }
+
+      // Dukungan simulasi saat BACKEND_CONFIG.useMockData = true
+      if (BACKEND_CONFIG.useMockData) {
+        state.lastRequestAt = now;
+        const mockPayload = targetKey === 'ss'
+          ? {
+              type: 'safety_protection',
+              status: 'success',
+              registers: {
+                SafetyAlert: { address: '0x50', raw: '0x00000000', bits: { CUV: 0, COV: 0, OCC1: 0, OCC2: 0, OCD1: 0, OCD2: 0, SCD: 0, OTC: 0, OTD: 0, UTC: 0, UTD: 0 } },
+                SafetyStatus: { address: '0x51', raw: '0x00000000', bits: { CUV: 0, COV: 0, OCC1: 0, OCC2: 0, OCD1: 0, OCD2: 0, SCD: 0, OTC: 0, OTD: 0, UTC: 0, UTD: 0 } }
+              },
+              safety_bits_total: 47,
+              safety_bits_safe: 47,
+              safety_bits_active: 0,
+              ss_score: 100.00
+            }
+          : {
+              type: 'pf_protection',
+              status: 'success',
+              registers: {
+                PFAlert: { address: '0x52', raw: '0x00000000', bits: { SUV: 0, SOV: 0, SOCC: 0, SOCD: 0, SOT: 0, SOVP: 0 } },
+                PFStatus: { address: '0x53', raw: '0x00000000', bits: { SUV: 0, SOV: 0, SOCC: 0, SOCD: 0, SOT: 0, SOVP: 0 } }
+              },
+              pf_bits_total: 41,
+              pf_bits_safe: 41,
+              pf_bits_active: 0,
+              pf_score: 100.00
+            };
+        handleProtectionResponse(targetKey, mockPayload);
+        return true;
+      }
+
+      if (!wsInstance || wsInstance.readyState !== WebSocket.OPEN) {
+        if (!state.hasLoaded) {
+          state.errorText = 'WS OFFLINE';
+          renderProtectionBanner(targetKey);
+        }
+        return false;
+      }
+
+      try {
+        wsInstance.send(JSON.stringify({ cmd: meta.cmd }));
+        state.lastRequestAt = now;
+        state.loading = true;
+        state.errorText = '';
+        if (!state.hasLoaded) renderProtectionBanner(targetKey);
+        return true;
+      } catch (err) {
+        console.warn(`Gagal kirim ${meta.cmd}:`, err);
+        if (!state.hasLoaded) {
+          state.errorText = 'SEND ERR';
+          renderProtectionBanner(targetKey);
+        }
+        return false;
+      }
+    }
+
+    function bindProtectionHexUI(targetKey) {
+      const meta = PROTECTION_META[targetKey];
+      const hexEl = document.getElementById(meta.hexId);
+      const bannerEl = document.getElementById(meta.bannerId);
+      if (!hexEl || !bannerEl) return;
+
+      const toggleBanner = () => {
+        const nextOpen = !bannerEl.classList.contains('is-open');
+        bannerEl.classList.toggle('is-open', nextOpen);
+        bannerEl.setAttribute('aria-hidden', String(!nextOpen));
+        hexEl.setAttribute('aria-expanded', String(nextOpen));
+        if (nextOpen) {
+          requestProtectionData(targetKey);
+        }
+      };
+
+      hexEl.addEventListener('click', toggleBanner);
+      hexEl.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        toggleBanner();
+      });
+
+      const pagerEl = document.getElementById(meta.pagerId);
+      if (pagerEl) {
+        pagerEl.addEventListener('click', (event) => {
+          const btn = event.target.closest('.hex-banner-nav');
+          if (!btn) return;
+          event.stopPropagation();
+          const state = protectionState[targetKey];
+          const totalPages = state.pages.length;
+          if (totalPages <= 1) return;
+          const dir = Number(btn.dataset.dir) || 0;
+          state.pageIndex = (state.pageIndex + dir + totalPages) % totalPages;
+          renderProtectionBanner(targetKey);
+        });
+      }
+    }
+
     function renderAlarmHexUI() {
       const ssBit = bmsState.alarm.ss === 1 ? 1 : 0;
       const pfBit = bmsState.alarm.pf === 1 ? 1 : 0;
 
-      // Safety Status (Blue Hex)
+      // Safety Status (Blue Hex) - skor TIDAK ditimpa oleh op_status
       const ssItem = document.getElementById('alarmItemSS');
       const ssWrap = document.getElementById('alarmWrapSS');
       const ssHex = document.getElementById('safetyStatusHex');
-      const ssScore = document.getElementById('safetyStatusScore');
       const ssText = document.getElementById('safetyStatusText');
 
       const ssIsAlert = ssBit === 1;
-      const ssPoint = ssIsAlert ? 0 : 100;
       const ssLabel = ssIsAlert ? 'PROTECTED' : 'STABLE';
+      const ssDisplay = protectionState.ss.hasLoaded
+        ? (formatProtectionScore(protectionState.ss.score) || 'CHECK')
+        : 'CHECK';
 
       if (ssItem) ssItem.classList.toggle('is-alert', ssIsAlert);
       if (ssWrap) ssWrap.classList.toggle('is-alert', ssIsAlert);
       if (ssHex) {
         ssHex.classList.toggle('is-alert', ssIsAlert);
-        ssHex.setAttribute('aria-label', `Safety Status: ${ssPoint}, ${ssLabel}`);
+        ssHex.setAttribute('aria-label', `Safety Status: ${ssDisplay}, ${ssLabel}`);
       }
-      if (ssScore) ssScore.textContent = String(ssPoint);
       if (ssText) ssText.textContent = ssLabel;
+      renderProtectionScoreHex('ss');
 
-      // Permanent Failure (Purple Hex)
+      // Permanent Failure (Purple Hex) - skor TIDAK ditimpa oleh op_status
       const pfItem = document.getElementById('alarmItemPF');
       const pfWrap = document.getElementById('alarmWrapPF');
       const pfHex = document.getElementById('pfStatusHex');
-      const pfScore = document.getElementById('pfStatusScore');
       const pfText = document.getElementById('pfStatusText');
 
       const pfIsAlert = pfBit === 1;
-      const pfPoint = pfIsAlert ? 0 : 100;
       const pfLabel = pfIsAlert ? 'FAILURE' : 'SAFE';
+      const pfDisplay = protectionState.pf.hasLoaded
+        ? (formatProtectionScore(protectionState.pf.score) || 'SCAN')
+        : 'SCAN';
 
       if (pfItem) pfItem.classList.toggle('is-alert', pfIsAlert);
       if (pfWrap) pfWrap.classList.toggle('is-alert', pfIsAlert);
       if (pfHex) {
         pfHex.classList.toggle('is-alert', pfIsAlert);
-        pfHex.setAttribute('aria-label', `Permanent Failure: ${pfPoint}, ${pfLabel}`);
+        pfHex.setAttribute('aria-label', `Permanent Failure: ${pfDisplay}, ${pfLabel}`);
       }
-      if (pfScore) pfScore.textContent = String(pfPoint);
       if (pfText) pfText.textContent = pfLabel;
+      renderProtectionScoreHex('pf');
     }
+
+    bindProtectionHexUI('ss');
+    bindProtectionHexUI('pf');
+    renderProtectionBanner('ss');
+    renderProtectionBanner('pf');
+
 
     function renderDiagnosticTable() {
       const d = bmsState.diagnostic;
@@ -2550,6 +2941,17 @@
           clearTimeout(connectTimer);
           if (wsInstance !== socket) return;
           wsInstance = null;
+          ['ss', 'pf'].forEach((key) => {
+            const st = protectionState[key];
+            if (st.loading) {
+              st.loading = false;
+              if (!st.hasLoaded) {
+                st.errorText = 'WS OFFLINE';
+                renderProtectionBanner(key);
+              }
+            }
+          });
+
           if (!opened) { // gagal tersambung: coba alamat berikutnya
             BACKEND_CONFIG.wsUrl = WS_URLS[(WS_URLS.indexOf(BACKEND_CONFIG.wsUrl) + 1) % WS_URLS.length];
           }
@@ -2593,6 +2995,10 @@
       resetBatteryRuntimeForMode();
       resetChartsForMode(BACKEND_CONFIG.useMockData);
       updateCircleBeatUI(bmsState.circleBeatWatt, bmsState.circleBeatProtocol);
+      protectionState.ss = createProtectionChannelState();
+      protectionState.pf = createProtectionChannelState();
+      renderProtectionBanner('ss');
+      renderProtectionBanner('pf');
       updateUI();
       startTelemetryTransport();
     }
@@ -2624,6 +3030,8 @@
     window.updateStateOfHealthUI = updateStateOfHealthUI;
     window.updatePerformanceGaugeUI = updatePerformanceGaugeUI;
     window.renderAlarmHexUI = renderAlarmHexUI;
+    window.requestProtectionData = requestProtectionData;
+    window.handleProtectionResponse = handleProtectionResponse;
 
     // Inisialisasi awal; total mAh tampil setelah pesan "balance" dari ESP32 diterima.
     updateCellBalancingCard();

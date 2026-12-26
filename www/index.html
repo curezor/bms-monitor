@@ -472,15 +472,40 @@ State of Charge
     <!-- Hexagon 1 (Blue): Safety Status (SS) -->
     <div class="alarm-hex-item" id="alarmItemSS">
       <span class="alarm-hex-title blue">Safety Status</span>
-      <div class="charge-mode-wrap" id="alarmWrapSS">
-        <div class="charge-mode-hex blue" id="safetyStatusHex" role="img" aria-label="Safety Status: 100, Stable">
-          <div class="charge-mode-content">
-            <span class="charge-mode-line" aria-hidden="true"></span>
-            <div class="charge-mode-watt">
-              <span id="safetyStatusScore">100</span>
+      <div class="alarm-hex-stack">
+        <div class="charge-mode-wrap" id="alarmWrapSS">
+          <div
+            class="charge-mode-hex blue"
+            id="safetyStatusHex"
+            role="button"
+            tabindex="0"
+            aria-expanded="false"
+            aria-controls="safetyStatusBanner"
+            aria-label="Safety Status: CHECK, Stable"
+          >
+            <div class="charge-mode-content">
+              <span class="charge-mode-line" aria-hidden="true"></span>
+              <div class="charge-mode-watt is-placeholder" id="safetyStatusWattWrap">
+                <span id="safetyStatusScore">CHECK</span>
+              </div>
+              <p class="charge-mode-status" id="safetyStatusText">STABLE</p>
+              <span class="charge-mode-line" aria-hidden="true"></span>
             </div>
-            <p class="charge-mode-status" id="safetyStatusText">STABLE</p>
-            <span class="charge-mode-line" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="hex-banner-drawer" id="safetyStatusBanner" aria-hidden="true">
+          <div class="hex-banner-inner">
+            <div class="hex-banner-ribbon blue">
+              <div class="hex-banner-body" id="safetyStatusBannerBody">
+                <div class="hex-banner-summary" id="safetyStatusSummary"></div>
+                <div class="hex-banner-pager" id="safetyStatusPager" hidden>
+                  <button type="button" class="hex-banner-nav" data-banner-nav="ss" data-dir="-1" aria-label="Halaman Safety sebelumnya">&lt;</button>
+                  <span class="hex-banner-page-num" id="safetyStatusPageNum">1/1</span>
+                  <button type="button" class="hex-banner-nav" data-banner-nav="ss" data-dir="1" aria-label="Halaman Safety berikutnya">&gt;</button>
+                </div>
+                <div class="hex-banner-list" id="safetyStatusBannerList"></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -489,15 +514,40 @@ State of Charge
     <!-- Hexagon 2 (Purple): Permanent Failure (PF) -->
     <div class="alarm-hex-item" id="alarmItemPF">
       <span class="alarm-hex-title purple">Permanent Failure</span>
-      <div class="charge-mode-wrap" id="alarmWrapPF">
-        <div class="charge-mode-hex purple" id="pfStatusHex" role="img" aria-label="Permanent Failure: 100, Safe">
-          <div class="charge-mode-content">
-            <span class="charge-mode-line" aria-hidden="true"></span>
-            <div class="charge-mode-watt">
-              <span id="pfStatusScore">100</span>
+      <div class="alarm-hex-stack">
+        <div class="charge-mode-wrap" id="alarmWrapPF">
+          <div
+            class="charge-mode-hex purple"
+            id="pfStatusHex"
+            role="button"
+            tabindex="0"
+            aria-expanded="false"
+            aria-controls="pfStatusBanner"
+            aria-label="Permanent Failure: SCAN, Safe"
+          >
+            <div class="charge-mode-content">
+              <span class="charge-mode-line" aria-hidden="true"></span>
+              <div class="charge-mode-watt is-placeholder" id="pfStatusWattWrap">
+                <span id="pfStatusScore">SCAN</span>
+              </div>
+              <p class="charge-mode-status" id="pfStatusText">SAFE</p>
+              <span class="charge-mode-line" aria-hidden="true"></span>
             </div>
-            <p class="charge-mode-status" id="pfStatusText">SAFE</p>
-            <span class="charge-mode-line" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="hex-banner-drawer" id="pfStatusBanner" aria-hidden="true">
+          <div class="hex-banner-inner">
+            <div class="hex-banner-ribbon purple">
+              <div class="hex-banner-body" id="pfStatusBannerBody">
+                <div class="hex-banner-summary" id="pfStatusSummary"></div>
+                <div class="hex-banner-pager" id="pfStatusPager" hidden>
+                  <button type="button" class="hex-banner-nav" data-banner-nav="pf" data-dir="-1" aria-label="Halaman PF sebelumnya">&lt;</button>
+                  <span class="hex-banner-page-num" id="pfStatusPageNum">1/1</span>
+                  <button type="button" class="hex-banner-nav" data-banner-nav="pf" data-dir="1" aria-label="Halaman PF berikutnya">&gt;</button>
+                </div>
+                <div class="hex-banner-list" id="pfStatusBannerList"></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

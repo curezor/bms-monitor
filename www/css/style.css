@@ -760,7 +760,7 @@
     }
 
     /* =====================================================================
-       HEXAGON ALARM STATUS (CLEAN CARD - ONLY 2 HEX & GRADIENT TITLES)
+       HEXAGON ALARM STATUS (2 HEX & SLIDE-DOWN ARROW BANNER)
        ===================================================================== */
     .charge-mode-grid {
       display: grid;
@@ -779,6 +779,19 @@
       gap: 10px;
       width: 100%;
       min-width: 0;
+    }
+
+    .alarm-hex-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .alarm-hex-stack .charge-mode-wrap {
+      position: relative;
+      z-index: 2;
     }
 
     .alarm-hex-title {
@@ -833,11 +846,23 @@
       max-width: 108px;
       aspect-ratio: 132 / 146;
       height: auto;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
       clip-path: polygon(
         50% 0%, 100% 25%, 100% 75%,
         50% 100%, 0% 75%, 0% 25%
       );
-      transition: background .25s ease;
+      transition: background .25s ease, transform .16s ease;
+    }
+
+    .charge-mode-hex:active {
+      transform: scale(.96);
+    }
+
+    .charge-mode-hex:focus-visible {
+      outline: 2px solid rgba(103, 232, 249, .75);
+      outline-offset: 4px;
     }
 
     .charge-mode-hex.blue {
@@ -910,6 +935,14 @@
       text-align: center;
     }
 
+    .charge-mode-watt.is-placeholder {
+      height: 22px;
+      min-height: 22px;
+      flex: 0 0 22px;
+      font-size: 14px;
+      letter-spacing: .5px;
+    }
+
     .charge-mode-watt > span {
       position: static;
       transform: none;
@@ -953,6 +986,256 @@
       text-shadow: 0 0 8px rgba(255, 77, 90, .45);
     }
 
+    /* Slide-down Arrow Banner */
+    .hex-banner-drawer {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-rows: 0fr;
+      width: 100%;
+      max-width: 108px;
+      margin-top: 0;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35));
+      transition:
+        grid-template-rows .34s cubic-bezier(.22, 1, .36, 1),
+        margin-top .34s cubic-bezier(.22, 1, .36, 1),
+        opacity .22s ease,
+        visibility 0s linear .34s;
+    }
+
+    .hex-banner-drawer.is-open {
+      grid-template-rows: 1fr;
+      margin-top: -34px;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition:
+        grid-template-rows .38s cubic-bezier(.22, 1, .36, 1),
+        margin-top .38s cubic-bezier(.22, 1, .36, 1),
+        opacity .26s ease .04s,
+        visibility 0s linear 0s;
+    }
+
+    .hex-banner-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .hex-banner-ribbon {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      transform: translateY(-14px);
+      transition: transform .36s cubic-bezier(.22, 1, .36, 1), background .25s ease;
+      clip-path: polygon(
+        0 0,
+        100% 0,
+        100% calc(100% - 18px),
+        50% 100%,
+        0 calc(100% - 18px)
+      );
+    }
+
+    .hex-banner-drawer.is-open .hex-banner-ribbon {
+      transform: translateY(0);
+    }
+
+    .hex-banner-ribbon.blue {
+      background: linear-gradient(180deg, #4facfe 0%, #005be2 100%);
+    }
+
+    .hex-banner-ribbon.purple {
+      background: linear-gradient(180deg, #d536c6 0%, #4a00e0 100%);
+    }
+
+    .alarm-hex-item.is-alert .hex-banner-ribbon {
+      background: linear-gradient(180deg, #ff4d5a 0%, #dc2626 60%, #7f1d1d 100%);
+    }
+
+    .hex-banner-ribbon::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 2px;
+      right: 2px;
+      bottom: 2.2px;
+      z-index: 0;
+      background: #111724;
+      clip-path: polygon(
+        0 0,
+        100% 0,
+        100% calc(100% - 17.3px),
+        50% 100%,
+        0 calc(100% - 17.3px)
+      );
+    }
+
+    .hex-banner-body {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 42px 9px 24px;
+      font: 700 9.5px/1.3 'JetBrains Mono', monospace;
+      color: #cbd5e1;
+      letter-spacing: .1px;
+    }
+
+    .hex-banner-summary {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(148, 163, 184, .14);
+      font-size: 8.5px;
+    }
+
+    .hex-banner-summary:empty {
+      display: none;
+    }
+
+    .hex-banner-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .hex-banner-pager[hidden] {
+      display: none;
+    }
+
+    .hex-banner-nav {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 18px;
+      padding: 0;
+      border: 1px solid rgba(148, 163, 184, .28);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, .05);
+      color: #e2e8f0;
+      font: 700 10px/1 'JetBrains Mono', monospace;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background .15s ease, border-color .15s ease, transform .12s ease;
+    }
+
+    .hex-banner-nav:hover {
+      background: rgba(255, 255, 255, .14);
+      border-color: rgba(255, 255, 255, .45);
+    }
+
+    .hex-banner-nav:active {
+      transform: scale(.92);
+    }
+
+    .hex-banner-nav:disabled {
+      opacity: .35;
+      cursor: default;
+    }
+
+    .hex-banner-page-num {
+      flex: 1 1 auto;
+      text-align: center;
+      font-size: 8.5px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    .hex-banner-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hex-banner-cat {
+      padding: 2px 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, .05);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .55px;
+      text-align: center;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .hex-banner-ribbon.blue .hex-banner-cat {
+      color: #60a5fa;
+    }
+
+    .hex-banner-ribbon.purple .hex-banner-cat {
+      color: #e879f9;
+    }
+
+    .alarm-hex-item.is-alert .hex-banner-cat {
+      color: #fca5a5;
+    }
+
+    .hex-banner-subtitle {
+      margin-top: 3px;
+      padding-bottom: 2px;
+      border-bottom: 1px dashed rgba(148, 163, 184, .18);
+      color: #64748b;
+      font-size: 7.5px;
+      font-weight: 800;
+      letter-spacing: .7px;
+      text-transform: uppercase;
+    }
+
+    .hex-banner-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .hex-banner-label {
+      color: #94a3b8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hex-banner-val {
+      flex: none;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .hex-banner-ribbon.blue .hex-banner-val {
+      color: #7dd3fc;
+    }
+
+    .hex-banner-ribbon.purple .hex-banner-val {
+      color: #f0abfc;
+    }
+
+    .hex-banner-row.is-active .hex-banner-label,
+    .hex-banner-row.is-active .hex-banner-val {
+      color: #ff4d5a;
+      text-shadow: 0 0 6px rgba(255, 77, 90, .45);
+    }
+
+    .hex-banner-state {
+      padding: 6px 2px;
+      text-align: center;
+      font-size: 8.5px;
+      color: #94a3b8;
+      letter-spacing: .3px;
+    }
+
+    .hex-banner-state.is-err {
+      color: #ff4d5a;
+    }
+
     @media (max-width: 380px) {
       .charge-mode-grid { gap: 10px; }
       .charge-mode-hex { max-width: 90px; }
@@ -960,6 +1243,13 @@
       .charge-mode-watt {
         font-size: 18px;
         letter-spacing: -.7px;
+      }
+      .charge-mode-watt.is-placeholder {
+        height: 18px;
+        min-height: 18px;
+        flex-basis: 18px;
+        font-size: 11.5px;
+        letter-spacing: .3px;
       }
       .charge-mode-status {
         height: 18px;
@@ -969,6 +1259,19 @@
       }
       .charge-mode-line { height: 6px; }
       .alarm-hex-title { font-size: 8.5px; letter-spacing: .5px; }
+
+      .hex-banner-drawer { max-width: 90px; }
+      .hex-banner-drawer.is-open { margin-top: -29px; }
+      .hex-banner-body {
+        padding: 36px 7px 22px;
+        font-size: 8.5px;
+      }
+
+      .hex-banner-nav { width: 18px; height: 16px; font-size: 9px; }
+      .hex-banner-summary,
+      .hex-banner-page-num { font-size: 7.5px; }
+      .hex-banner-cat { font-size: 7.2px; }
+      .hex-banner-subtitle { font-size: 6.8px; }
     }
 
     @media (min-width: 381px) and (max-width: 520px) {
@@ -978,6 +1281,13 @@
       .charge-mode-watt {
         font-size: 20px;
       }
+      .charge-mode-watt.is-placeholder {
+        height: 20px;
+        min-height: 20px;
+        flex-basis: 20px;
+        font-size: 12.5px;
+        letter-spacing: .4px;
+      }
       .charge-mode-status {
         height: 20px;
         min-height: 20px;
@@ -985,10 +1295,22 @@
         letter-spacing: .2px;
       }
       .charge-mode-line { height: 7px; }
+
+      .hex-banner-drawer { max-width: 98px; }
+      .hex-banner-drawer.is-open { margin-top: -31px; }
+      .hex-banner-body {
+        padding: 39px 8px 23px;
+        font-size: 9px;
+      }
+
+      .hex-banner-summary,
+      .hex-banner-page-num { font-size: 8px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .charge-mode-wrap.is-alert { animation: none !important; }
+      .hex-banner-drawer,
+      .hex-banner-ribbon { transition: none !important; }
     }
 
     /* MOSFET STATUS CARDS */
