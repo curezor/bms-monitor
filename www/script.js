@@ -2922,6 +2922,7 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
           clearTimeout(connectTimer);
           if (wsInstance !== socket) return;
           opened = true;
+          socket.send(JSON.stringify({ type: 'set_profile', profile: 'monitor' }));
           updateCommIndicator(true, 'WS ESP32 OK');
           sendPendingLifetimeRequestOverWs();
         };
@@ -3043,3 +3044,169 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
     // Muat riwayat tersimpan SEBELUM data baru masuk, agar tidak tertimpa.
     resetChartsForMode(BACKEND_CONFIG.useMockData);
     startTelemetryTransport();
+
+// =====================================================================
+// PAGE NAVIGATION — MAIN MONITOR -> CONFIGURATION & DIAGNOSIS
+// Tidak mengubah koneksi WebSocket atau permintaan Lifetime Data yang
+// sudah berjalan pada blok telemetry di atas.
+// =====================================================================
+(function initPageNavigation() {
+  const button = document.getElementById('openConfigurationButton');
+  if (!button) return;
+
+  const NAVIGATION_CONFIG = Object.freeze({
+    targetUrl: button.dataset.navigationTarget || './configuration.html',
+    bottomThresholdPx: 28,
+    revealDelayMs: 2000
+  });
+
+  button.href = NAVIGATION_CONFIG.targetUrl;
+
+  let revealTimerId = null;
+  let checkFrameId = null;
+  let downwardIntent = false;
+  let lastScrollY = window.scrollY || window.pageYOffset || 0;
+  let lastTouchY = null;
+
+  function getScrollMetrics() {
+    const root = document.documentElement;
+    const body = document.body;
+    const scrollHeight = Math.max(
+      root ? root.scrollHeight : 0,
+      body ? body.scrollHeight : 0
+    );
+    const scrollTop = Math.max(
+      window.scrollY || 0,
+      window.pageYOffset || 0,
+      root ? root.scrollTop : 0,
+      body ? body.scrollTop : 0
+    );
+    const maxScrollTop = Math.max(0, scrollHeight - window.innerHeight);
+    return {
+      scrollTop,
+      maxScrollTop,
+      hasScrollableContent: maxScrollTop > 4,
+      atBottom: maxScrollTop > 4 && scrollTop >= maxScrollTop - NAVIGATION_CONFIG.bottomThresholdPx
+    };
+  }
+
+  function clearRevealTimer() {
+    if (revealTimerId !== null) {
+      window.clearTimeout(revealTimerId);
+      revealTimerId = null;
+    }
+  }
+
+  function hideButton() {
+    clearRevealTimer();
+    button.classList.remove('is-visible');
+    button.hidden = true;
+  }
+
+  function revealButton() {
+    revealTimerId = null;
+    const metrics = getScrollMetrics();
+    if (!downwardIntent || !metrics.atBottom) return;
+
+    button.hidden = false;
+    window.requestAnimationFrame(() => button.classList.add('is-visible'));
+  }
+
+  function evaluateNavigationState() {
+    checkFrameId = null;
+    const metrics = getScrollMetrics();
+
+    if (!metrics.atBottom) {
+      downwardIntent = false;
+      hideButton();
+      return;
+    }
+
+    // CTA hanya boleh muncul setelah ada interaksi scroll ke bawah.
+    if (!downwardIntent || !button.hidden || revealTimerId !== null) return;
+
+    // Jeda ini sengaja terpisah dari pemanggilan get_lifetime di atas.
+    revealTimerId = window.setTimeout(revealButton, NAVIGATION_CONFIG.revealDelayMs);
+  }
+
+  function scheduleNavigationCheck() {
+    if (checkFrameId !== null) return;
+    checkFrameId = window.requestAnimationFrame(evaluateNavigationState);
+  }
+
+  function handleScroll() {
+    const currentY = window.scrollY || window.pageYOffset || 0;
+    if (currentY > lastScrollY + 1) {
+      downwardIntent = true;
+    } else if (currentY < lastScrollY - 1) {
+      downwardIntent = false;
+    }
+    lastScrollY = currentY;
+    scheduleNavigationCheck();
+  }
+
+  function handleWheel(event) {
+    if (event.deltaY > 1) {
+      downwardIntent = true;
+      scheduleNavigationCheck();
+    } else if (event.deltaY < -1) {
+      downwardIntent = false;
+      hideButton();
+    }
+  }
+
+  function handleTouchStart(event) {
+    if (event.touches && event.touches.length) {
+      lastTouchY = event.touches[0].clientY;
+    }
+  }
+
+  function handleTouchMove(event) {
+    if (!event.touches || !event.touches.length || lastTouchY === null) return;
+    const currentTouchY = event.touches[0].clientY;
+    const deltaY = currentTouchY - lastTouchY;
+    lastTouchY = currentTouchY;
+
+    // Jari bergerak ke atas berarti konten digulir ke bawah.
+    if (deltaY < -2) {
+      downwardIntent = true;
+      scheduleNavigationCheck();
+    } else if (deltaY > 2) {
+      downwardIntent = false;
+      hideButton();
+    }
+  }
+
+  function handleTouchEnd() {
+    lastTouchY = null;
+  }
+
+  function handleKeyDown(event) {
+    const downKeys = ['ArrowDown', 'PageDown', 'End', ' '];
+    const upKeys = ['ArrowUp', 'PageUp', 'Home'];
+    if (downKeys.includes(event.key)) {
+      downwardIntent = true;
+      scheduleNavigationCheck();
+    } else if (upKeys.includes(event.key)) {
+      downwardIntent = false;
+      hideButton();
+    }
+  }
+
+  window.addEventListener('scroll', handleScroll, { passive: true });
+  window.addEventListener('wheel', handleWheel, { passive: true });
+  window.addEventListener('touchstart', handleTouchStart, { passive: true });
+  window.addEventListener('touchmove', handleTouchMove, { passive: true });
+  window.addEventListener('touchend', handleTouchEnd, { passive: true });
+  window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('resize', scheduleNavigationCheck, { passive: true });
+
+  window.addEventListener('pagehide', () => {
+    clearRevealTimer();
+    if (checkFrameId !== null) {
+      window.cancelAnimationFrame(checkFrameId);
+      checkFrameId = null;
+    }
+  });
+})();

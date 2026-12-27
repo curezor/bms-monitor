@@ -10,6 +10,7 @@
 <!-- Font Lokal: Plus Jakarta Sans & JetBrains Mono -->
 <link rel="stylesheet" href="./css/fonts.css"/>
 <link rel="stylesheet" href="./css/style.css"/>
+<link rel="stylesheet" href="./page-navigation.css"/>
 </head>
 <body class="p-3 sm:p-5 antialiased selection:bg-neonPink selection:text-white max-w-7xl mx-auto">
 
@@ -614,6 +615,28 @@ State of Charge
   </div>
 </section>
 </main>
+
+<!-- Navigasi halaman: ditampilkan setelah pengguna bertahan di batas bawah halaman. -->
+<a
+  id="openConfigurationButton"
+  class="page-navigation-cta"
+  href="./configuration.html"
+  data-navigation-target="./configuration.html"
+  aria-label="Buka halaman konfigurasi dan diagnosis"
+  hidden
+>
+  <span class="page-navigation-cta__icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/>
+      <path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z" transform="translate(0 1) scale(.9)"/>
+    </svg>
+  </span>
+  <span class="page-navigation-cta__copy">
+    <strong>Buka Konfigurasi &amp; Diagnosis</strong>
+    <small>Pengaturan, Data Flash, dan OTA</small>
+  </span>
+  <span class="page-navigation-cta__arrow" aria-hidden="true">↗</span>
+</a>
 
   <!-- Fallback radial animator: independent from telemetry/chart initialization. -->
 
