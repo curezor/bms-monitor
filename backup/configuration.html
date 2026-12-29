@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pengaturan · BQ4050</title>
+<link rel ="stylesheet" href ="./css/configuration.css"/>
+</head>
+<body>
+<header class="page-heading">
+  <div class="page-heading-left">
+    <h1>Pengaturan</h1>
+    <a class="dashboard-card" href="./index.html" aria-label="Kembali ke Dashboard">
+      <span class="dashboard-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/>
+          <path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/>
+        </svg>
+      </span>
+      <span>Dashboard</span>
+    </a>
+  </div>
+  <p id="conn" role="status">Ready</p>
+</header>
+<main>
+  <div>
+    <section id="csv-db">
+      <h2>Database Data Flash (CSV Lokal)</h2>
+      <div class="csv-upload-line">
+        <div class="csv-file-control">
+          <input id="csv-file" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain,*/*" aria-label="Pilih file CSV">
+          <label id="csv-pick" for="csv-file">Pilih file CSV</label>
+          <span id="csv-file-name">Belum ada file dipilih</span>
+        </div>
+        <button id="csv-clear" type="button">Hapus CSV lokal</button>
+      </div>
+      <p id="csv-status" class="csv-status">Belum ada CSV. Pilih file untuk menyimpannya di browser ini.</p>
+      <div class="csv-controls">
+        <label>Class
+          <select id="csv-class" disabled><option value="">-- Pilih Class --</option></select>
+        </label>
+        <label>Pencarian
+          <input id="csv-search" type="search" placeholder="Cari nama, alamat hex, subclass..." disabled>
+        </label>
+      </div>
+      <div class="csv-info">
+        <span id="csv-count" class="csv-muted">Belum ada data</span>
+        <span class="csv-muted">Ketuk baris untuk mengisi form Data Flash.</span>
+      </div>
+      <div class="csv-table-wrap">
+        <table id="csv-table">
+          <thead><tr><th>Alamat</th><th>Class</th><th>Subclass</th><th>Nama</th><th class="opt">Type</th><th class="opt">Min</th><th class="opt">Max</th><th class="opt">Default</th><th>Units</th></tr></thead>
+          <tbody id="csv-tbody"><tr><td colspan="9" class="csv-muted">Upload CSV terlebih dahulu.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <pre id="out">Siap.</pre>
+
+    <div class="tools">
+      <section id="df">
+        <h2>Data Flash (Read &amp; Write)</h2>
+        <p id="info" class="note" aria-live="polite" hidden></p>
+        <label for="addr">Alamat hex</label>
+        <div class="address-input-wrap">
+          <input id="addr" placeholder="Alamat hex, mis. 0x444D">
+          <button id="open-saved" type="button" aria-haspopup="dialog" aria-controls="saved-dialog">
+            <span>Pilih alamat &amp; data tersimpan</span><span id="saved-total">0</span>
+          </button>
+        </div>
+        <p id="selected-saved">Belum ada alamat tersimpan yang dipilih.</p>
+        <label for="size">Tipe data</label>
+        <select id="size"><option value="2">2 byte</option><option value="1">1 byte</option></select>
+        <label for="val">Nilai</label>
+        <input id="val" inputmode="numeric" placeholder="Nilai baru (desimal)">
+        <div class="r"><button id="rd" type="button">Read</button><button id="wr" type="button">Write</button></div>
+        <label for="name">Nama</label>
+        <input id="name" placeholder="Nama untuk disimpan">
+        <label for="tag-select">Tag / kategori</label>
+        <select id="tag-select">
+          <option value="Umum">Umum</option><option value="Kalibrasi">Kalibrasi</option><option value="Proteksi">Proteksi</option><option value="Pengisian">Pengisian</option><option value="Lifetime">Lifetime</option><option value="Lainnya">Lainnya</option><option value="__custom__">Custom...</option>
+        </select>
+        <input id="tag-custom" placeholder="Masukkan nama tag baru" hidden maxlength="32">
+        <div class="r"><button id="save" type="button">Simpan</button><button id="del" type="button">Hapus</button></div>
+      </section>
+
+      <section id="cedv">
+        <h2>Kalibrasi CEDV</h2>
+        <div class="r"><button id="cs" type="button">Start</button><button id="cx" type="button">Stop</button></div>
+        <a class="btn btn-soft" id="csv-dl" href="#">Download CSV</a>
+        <pre id="c">Memuat status...</pre>
+      </section>
+    </div>
+  </div>
+
+  <div class="side">
+    <section id="ota">
+      <h2>Update Firmware (OTA)</h2>
+      <label for="k">Sandi OTA</label>
+      <input type="password" id="k" placeholder="Masukkan sandi OTA">
+      <p class="note" role="note">Catatan backend: OTA_UPD_LEVEL saat ini bernilai 3, sehingga pemeriksaan tegangan sel, SOC, arus, dan status proteksi dilewati sebelum update. Pastikan catu daya stabil dan file firmware sesuai perangkat.</p>
+      <label for="f">File Firmware (.bin)</label>
+      <div class="ota-file-control">
+        <input type="file" id="f" accept=".bin,application/octet-stream,*/*" aria-label="Pilih file firmware BIN">
+        <label id="ota-pick" for="f">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+          Pilih Firmware .bin
+        </label>
+        <span id="ota-file-name">Belum ada file dipilih</span>
+      </div>
+      <div class="r"><button id="b" type="button">Upload OTA</button><button id="t" type="button">Test Data</button></div>
+      <pre id="s">Siap.</pre>
+    </section>
+
+    <section id="cmd-sec">
+      <h2>Command (ManufacturerAccess)</h2>
+      <select id="cmd" aria-label="Pilih command">
+        <option value="0x0041">0x0041 - Restart Gauge</option>
+        <option value="0x0028">0x0028 - Hapus Lifetime Data</option>
+        <option value="0x002A">0x002A - Hapus Black Box</option>
+        <option value="0x0022">0x0022 - Firmware FET Control (toggle)</option>
+        <option value="">Custom...</option>
+      </select>
+      <input id="ccmd" placeholder="Command hex, mis. 0x0029" hidden>
+      <button id="send" type="button">Kirim Command</button>
+    </section>
+  </div>
+</main>
+
+<dialog id="saved-dialog" class="saved-dialog" aria-labelledby="saved-dialog-title">
+  <div class="saved-dialog-inner">
+    <div class="saved-dialog-head">
+      <div><h2 id="saved-dialog-title">Alamat &amp; Data Tersimpan</h2><p id="saved-dialog-count">Pilih data berdasarkan kategori tag.</p></div>
+      <button id="saved-close" type="button" aria-label="Tutup">✕</button>
+    </div>
+    <label for="saved-search">Cari nama atau alamat</label>
+    <input id="saved-search" type="search" placeholder="Cari data tersimpan...">
+    <div class="saved-table-wrap">
+      <table class="saved-table">
+        <thead><tr><th>Nama / Tag</th><th>Alamat</th><th>Ukuran</th><th>Nilai</th></tr></thead>
+        <tbody id="saved-tbody"><tr><td colspan="4" class="saved-empty">Belum ada alamat tersimpan.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</dialog>
+
+<script src ="./configuration.js"></script>
+</body>
+</html>

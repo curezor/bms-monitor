@@ -75,6 +75,62 @@ jobs:
 
           grep 'usesCleartextTraffic' "$MANIFEST"
 
+
+      - name: Add Bluetooth BLE Permissions
+        run: |
+          python3 - <<'PY'
+          import re
+
+          manifest = "android/app/src/main/AndroidManifest.xml"
+
+          with open(manifest, "r", encoding="utf-8") as f:
+              xml = f.read()
+
+          # Tambahkan namespace tools pada tag manifest
+          manifest_match = re.search(r'<manifest\b[^>]*>', xml)
+
+          if not manifest_match:
+              raise RuntimeError("Tag <manifest> tidak ditemukan")
+
+          manifest_tag = manifest_match.group(0)
+
+          if "xmlns:tools=" not in manifest_tag:
+              manifest_tag = manifest_tag[:-1] + ' xmlns:tools="http://schemas.android.com/tools">'
+              xml = xml[:manifest_match.start()] + manifest_tag + xml[manifest_match.end():]
+
+          # Permission sesuai komentar connection.js
+          permissions = [
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:targetApi="s" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />'
+          ]
+
+          for permission in permissions:
+              name = re.search(r'android:name="([^"]+)"', permission).group(1)
+
+              if not re.search(
+                  r'<uses-permission\b[^>]*android:name="' + re.escape(name) + r'"',
+                  xml
+              ):
+                  match = re.search(r'<application\b', xml)
+
+                  if not match:
+                      raise RuntimeError("Tag <application> tidak ditemukan")
+
+                  xml = xml[:match.start()] + "    " + permission + "\n    " + xml[match.start():]
+
+          with open(manifest, "w", encoding="utf-8") as f:
+              f.write(xml)
+
+          print("BLE permissions berhasil diperiksa dan ditambahkan.")
+          PY
+
+          echo "=== Android Manifest Permissions ==="
+          grep -E 'uses-permission|xmlns:tools' android/app/src/main/AndroidManifest.xml
+
       - name: Build Debug APK
         run: |
           cd android

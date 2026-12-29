@@ -181,16 +181,14 @@
     // =====================================================================
     // KONFIGURASI BACKEND ESP32 & MODE MOCK STATIS (1 BLOK TERPUSAT)
     // =====================================================================
-    // Alamat ESP32: [0] = IP di router (WiFi rumah), [1] = mode AP.
-    const WS_URLS = ['ws://192.168.6.110/ws', 'ws://192.168.4.1/ws'];
+    // Alamat ESP32, UUID BLE, dan pemilihan WiFi/BLE ada di bms-link.js.
+    const linkName = () => (window.BmsLink ? window.BmsLink.name() : 'WS');
+    const linkOkText = () => `${linkName()} ESP32 OK`;
 
     const BACKEND_CONFIG = {
       // false = otomatis terhubung ke WebSocket ESP32 (/ws).
       // true  = tampilkan angka & grafik statis offline tanpa koneksi ESP32.
       useMockData: false,
-
-      // Endpoint tunggal WebSocket backend ESP32 (tanpa HTTP /api/bms atau /api/lifetime).
-      wsUrl: WS_URLS[0],
 
       // Default label header commPollText; otomatis menyesuaikan sampling_ms dari backend
       // (mis. 300 ms pada backend v3 atau 500 ms pada backend v4).
@@ -1017,7 +1015,7 @@
 
       if (msg.type === 'status') {
         syncSamplingIntervalFromBackend(msg.sampling_ms);
-        updateCommIndicator(true, 'WS ESP32 OK');
+        updateCommIndicator(true, linkOkText());
         return true;
       } else if (msg.type === 'op_status') {
         handleOperationStatusTelemetry(msg);
@@ -1026,11 +1024,11 @@
         return true;
       } else if (msg.type === 'soc_history') {
         applySocHistoryFromBackend(msg);
-        updateCommIndicator(true, 'WS ESP32 OK');
+        updateCommIndicator(true, linkOkText());
         return true;
       } else if (msg.type === 'cell_history') {
         applyCellHistoryFromBackend(msg);
-        updateCommIndicator(true, 'WS ESP32 OK');
+        updateCommIndicator(true, linkOkText());
         return true;
       } else if (msg.type === 'p1') {
         if (msg.voltage_ok) {
@@ -1162,11 +1160,11 @@
         }
       } else if (msg.type === 'safety_protection') {
         handleProtectionResponse('ss', msg);
-        updateCommIndicator(true, 'WS ESP32 OK');
+        updateCommIndicator(true, linkOkText());
         return true;
       } else if (msg.type === 'pf_protection') {
         handleProtectionResponse('pf', msg);
-        updateCommIndicator(true, 'WS ESP32 OK');
+        updateCommIndicator(true, linkOkText());
         return true;
       } else if (msg.type === 'lifetime') {
 
@@ -1187,7 +1185,7 @@
       }
 
       updateSocBatteryStateUI();
-      updateCommIndicator(true, 'WS ESP32 OK');
+      updateCommIndicator(true, linkOkText());
       updateUI();
       return true;
     }
@@ -1988,7 +1986,7 @@
       if (pollEl) {
         pollEl.textContent = BACKEND_CONFIG.useMockData
           ? 'MOCK'
-          : `${Number(BACKEND_CONFIG.p1IntervalMs || 500).toLocaleString('en-US')} ms WS`;
+          : `${Number(BACKEND_CONFIG.p1IntervalMs || 500).toLocaleString('en-US')} ms ${window.BmsLink ? window.BmsLink.name() : 'WS'}`;
       }
       if (streamEl) {
         streamEl.textContent = BACKEND_CONFIG.useMockData
@@ -2440,16 +2438,16 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
         return true;
       }
 
-      if (!wsInstance || wsInstance.readyState !== WebSocket.OPEN) {
+      if (!window.BmsLink?.isOpen()) {
         if (!state.hasLoaded) {
-          state.errorText = 'WS OFFLINE';
+          state.errorText = `${linkName()} OFFLINE`;
           renderProtectionBanner(targetKey);
         }
         return false;
       }
 
       try {
-        wsInstance.send(JSON.stringify({ cmd: meta.cmd }));
+        if (!window.BmsLink.send({ cmd: meta.cmd })) throw new Error('koneksi terputus');
         state.lastRequestAt = now;
         state.loading = true;
         state.errorText = '';
@@ -2695,8 +2693,6 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
     // =====================================================================
     // PUBLIC API & TRANSPORT TELEMETRY ESP32 (WEBSOCKET / NATIVE BRIDGE)
     // =====================================================================
-    let wsInstance = null;
-    let wsReconnectTimerId = null;
 
     // Lifetime block dibaca sesuai permintaan pengguna saat mencapai bawah halaman.
     // Protokol command tidak diasumsikan: sediakan handler, payload WebSocket, atau URL khusus.
@@ -2712,19 +2708,12 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
     }
 
     function sendPendingLifetimeRequestOverWs() {
-      if (!lifetimeRequestPendingWs || !wsInstance || wsInstance.readyState !== WebSocket.OPEN) return false;
+      if (!lifetimeRequestPendingWs) return false;
       const payloadText = lifetimeRequestPayloadText();
-      if (payloadText === null) return false;
-      try {
-        wsInstance.send(payloadText);
-        lifetimeRequestPendingWs = false;
-        console.info('Permintaan lifetime block dikirim melalui WebSocket.');
-        return true;
-      } catch (error) {
-        lifetimeRequestPendingWs = false;
-        console.warn('Permintaan lifetime block gagal dikirim:', error);
-        return false;
-      }
+      if (payloadText === null || !window.BmsLink?.send(payloadText)) return false;
+      lifetimeRequestPendingWs = false;
+      console.info('Permintaan lifetime block dikirim.');
+      return true;
     }
 
     function requestLifetimeDataOnce() {
@@ -2747,18 +2736,17 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
         }
 
         const payloadText = lifetimeRequestPayloadText();
-        if (payloadText !== null && BACKEND_CONFIG.wsUrl) {
-          if (wsInstance && wsInstance.readyState === WebSocket.OPEN) {
-            wsInstance.send(payloadText);
-            console.info('Permintaan lifetime block dikirim melalui WebSocket.');
+        if (payloadText !== null) {
+          if (window.BmsLink?.send(payloadText)) {
+            console.info('Permintaan lifetime block dikirim.');
             return true;
           }
           lifetimeRequestPendingWs = true;
-          console.info('Permintaan lifetime block diantrekan menunggu koneksi WebSocket.');
+          console.info('Permintaan lifetime block diantrekan menunggu koneksi.');
           return true;
         }
 
-        console.warn('Lifetime block belum dikirim: wsUrl / lifetimeRequestPayload atau handler backend belum diisi.');
+        console.warn('Lifetime block belum dikirim: lifetimeRequestPayload atau handler backend belum diisi.');
         return false;
       } catch (error) {
         console.warn('Permintaan lifetime block gagal:', error);
@@ -2895,76 +2883,24 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
         });
       }
 
-      updateCommIndicator(true, data.commStatus || 'WS ESP32 OK');
+      updateCommIndicator(true, data.commStatus || linkOkText());
       updateUI();
     }
 
     function stopTelemetryTransport() {
-      if (wsReconnectTimerId !== null) {
-        clearTimeout(wsReconnectTimerId);
-        wsReconnectTimerId = null;
-      }
-      if (wsInstance) {
-        const closingSocket = wsInstance;
-        wsInstance = null;
-        try { closingSocket.close(); } catch (_) {}
-      }
+      window.BmsLink?.stop();
     }
 
-    function connectWebSocketTelemetry() {
-      if (BACKEND_CONFIG.useMockData || BACKEND_CONFIG.useNativeBridgeOnly || !BACKEND_CONFIG.wsUrl) return;
-      try {
-        const socket = new WebSocket(BACKEND_CONFIG.wsUrl);
-        wsInstance = socket;
-        let opened = false;
-        const connectTimer = setTimeout(() => socket.close(), 4000);
-        socket.onopen = () => {
-          clearTimeout(connectTimer);
-          if (wsInstance !== socket) return;
-          opened = true;
-          socket.send(JSON.stringify({ type: 'set_profile', profile: 'monitor' }));
-          updateCommIndicator(true, 'WS ESP32 OK');
-          sendPendingLifetimeRequestOverWs();
-        };
-        socket.onmessage = (event) => {
-          if (wsInstance !== socket) return;
-          try {
-            const payload = JSON.parse(event.data);
-            applyBmsPayload(payload);
-          } catch (parseErr) {
-            console.error('Format JSON WebSocket tidak valid:', parseErr);
-          }
-        };
-        socket.onerror = () => {
-          if (wsInstance !== socket) return;
-          updateCommIndicator(false, 'WS ERROR');
-        };
-        socket.onclose = () => {
-          clearTimeout(connectTimer);
-          if (wsInstance !== socket) return;
-          wsInstance = null;
-          ['ss', 'pf'].forEach((key) => {
-            const st = protectionState[key];
-            if (st.loading) {
-              st.loading = false;
-              if (!st.hasLoaded) {
-                st.errorText = 'WS OFFLINE';
-                renderProtectionBanner(key);
-              }
-            }
-          });
-
-          if (!opened) { // gagal tersambung: coba alamat berikutnya
-            BACKEND_CONFIG.wsUrl = WS_URLS[(WS_URLS.indexOf(BACKEND_CONFIG.wsUrl) + 1) % WS_URLS.length];
-          }
-          if (!BACKEND_CONFIG.useMockData && !BACKEND_CONFIG.useNativeBridgeOnly && BACKEND_CONFIG.wsUrl) {
-            updateCommIndicator(false, 'WS RECONNECT...');
-            wsReconnectTimerId = setTimeout(connectWebSocketTelemetry, 2000);
-          }
-        };
-      } catch (err) {
-        updateCommIndicator(false, 'WS FAILED');
-      }
+    function handleLinkClosed() {
+      ['ss', 'pf'].forEach((key) => {
+        const st = protectionState[key];
+        if (!st.loading) return;
+        st.loading = false;
+        if (!st.hasLoaded) {
+          st.errorText = `${linkName()} OFFLINE`;
+          renderProtectionBanner(key);
+        }
+      });
     }
 
     function startTelemetryTransport() {
@@ -2980,13 +2916,18 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
         return;
       }
 
-      if (BACKEND_CONFIG.wsUrl) {
-        updateCommIndicator(false, 'CONNECTING WS...');
-        connectWebSocketTelemetry();
+      if (!window.BmsLink) {
+        updateCommIndicator(false, 'bms-link.js BELUM DIMUAT');
         return;
       }
 
-      updateCommIndicator(false, 'NO WS ENDPOINT');
+      window.BmsLink.start({
+        profile: 'monitor',
+        onStatus: updateCommIndicator,
+        onOpen: sendPendingLifetimeRequestOverWs,
+        onMessage: applyBmsPayload,
+        onClose: handleLinkClosed
+      });
     }
 
     function setMockMode(enabled) {
@@ -3044,6 +2985,8 @@ const statusBits = msg[`${prefix}_status`] || regs[meta.statusReg]?.bits;
     // Muat riwayat tersimpan SEBELUM data baru masuk, agar tidak tertimpa.
     resetChartsForMode(BACKEND_CONFIG.useMockData);
     startTelemetryTransport();
+    // Ketuk status saat belum tersambung: ganti jalur WiFi <-> BLE.
+    document.getElementById('commStatusText')?.addEventListener('click', () => window.BmsLink?.toggle());
 
 // =====================================================================
 // PAGE NAVIGATION — MAIN MONITOR -> CONFIGURATION & DIAGNOSIS

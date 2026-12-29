@@ -20,7 +20,32 @@
       <span>Dashboard</span>
     </a>
   </div>
-  <p id="conn" role="status">Ready</p>
+  <div class="page-heading-tools">
+    <p id="conn" role="status" aria-live="polite">Ready</p>
+    <div class="connection-mode-switch" role="group" aria-label="Pilih mode koneksi ESP32">
+      <button id="mode-wifi" class="connection-mode-btn is-active" type="button"
+              data-connection-mode="wifi" aria-pressed="true" title="Gunakan koneksi WiFi">
+        <span class="connection-mode-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 8.8a15.2 15.2 0 0 1 19 0"/>
+            <path d="M5.8 12.1a10.1 10.1 0 0 1 12.4 0"/>
+            <path d="M9.1 15.4a5.1 5.1 0 0 1 5.8 0"/>
+            <path d="M12 19.1h.01"/>
+          </svg>
+        </span>
+        <span class="connection-mode-copy"><strong>WiFi</strong><small id="wifi-mode-state">Aktif</small></span>
+      </button>
+      <button id="mode-bluetooth" class="connection-mode-btn is-inactive" type="button"
+              data-connection-mode="ble" aria-pressed="false" title="Gunakan koneksi Bluetooth">
+        <span class="connection-mode-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m7 7 10 10-5 4V3l5 4L7 17"/>
+          </svg>
+        </span>
+        <span class="connection-mode-copy"><strong>Bluetooth</strong><small id="bluetooth-mode-state">Pilih</small></span>
+      </button>
+    </div>
+  </div>
 </header>
 <main>
   <div>
@@ -60,19 +85,17 @@
     <div class="tools">
       <section id="df">
         <h2>Data Flash (Read &amp; Write)</h2>
-        <button id="open-saved" type="button" aria-haspopup="dialog" aria-controls="saved-dialog">
-          <span>Pilih alamat &amp; data tersimpan</span><span id="saved-total">0</span>
-        </button>
-        <p id="selected-saved">Belum ada alamat tersimpan yang dipilih.</p>
         <p id="info" class="note" aria-live="polite" hidden></p>
         <label for="addr">Alamat hex</label>
-        <input id="addr" placeholder="Alamat hex, mis. 0x444D">
+        <div class="address-input-wrap">
+          <input id="addr" placeholder="Alamat hex, mis. 0x444D">
+          <button id="open-saved" type="button" aria-haspopup="dialog" aria-controls="saved-dialog">
+            <span>Pilih alamat &amp; data tersimpan</span><span id="saved-total">0</span>
+          </button>
+        </div>
+        <p id="selected-saved">Belum ada alamat tersimpan yang dipilih.</p>
         <label for="size">Tipe data</label>
-<select id="size">
-    <option value="1" selected>1 Byte</option>
-    <option value="2">2 Byte</option>
-    <option value="4">4 Byte</option>
-</select>
+        <select id="size"><option value="2">2 byte</option><option value="1">1 byte</option></select>
         <label for="val">Nilai</label>
         <input id="val" inputmode="numeric" placeholder="Nilai baru (desimal)">
         <div class="r"><button id="rd" type="button">Read</button><button id="wr" type="button">Write</button></div>
@@ -146,6 +169,7 @@
   </div>
 </dialog>
 
-<script src ="./configuration.js"></script>
+<script src="./bms-link.js"></script>
+<script src="./configuration.js"></script>
 </body>
 </html>

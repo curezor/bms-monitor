@@ -1,45 +1,68 @@
 const $=i=>document.getElementById(i), show=t=>$('out').textContent=t, showOta=t=>$('s').textContent=t;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const crc32=u=>{let c=-1;for(let i=0;i<u.length;i++){c^=u[i];for(let j=0;j<8;j++)c=(c>>>1)^(0xEDB88320&-(c&1));}return((c^-1)>>>0).toString(16);};
-// ---- Satu host ESP32 untuk WebSocket dan HTTP ----
-const WS_URLS=['ws://192.168.6.110/ws','ws://192.168.4.1/ws'];
-let BASE='',wsIdx=0,csvDownloading=false;
-const at=u=>{if(!BASE)throw Error('offline');return BASE+u;};
-const connect=()=>{
-  const url=WS_URLS[wsIdx],ws=new WebSocket(url);let opened=false;
-  const timer=setTimeout(()=>ws.close(),4000);
-  ws.onopen = () => {
-    clearTimeout(timer);
-    opened = true;
-    ws.send(JSON.stringify({ type: 'set_profile', profile: 'config' }));
-    BASE = url.replace(/^ws/, 'http').replace(/\/ws$/, '');
-  
-    const connEl = $('conn');
-    connEl.textContent = 'Connected';
-    connEl.style.color = '#16a34a';
-  
-    $('csv-dl').href = BASE + '/api/cal/csv';
-    cal();
-  };
-  ws.onclose = () => {
-    clearTimeout(timer);
-    BASE = '';
-  
-    const connEl = $('conn');
-    connEl.textContent = 'No Connection';
-    connEl.style.color = '#dc2626';
-    
-    $('csv-dl').href = '#';
-    if (!opened) wsIdx = (wsIdx + 1) % WS_URLS.length;
-    setTimeout(connect, 2000);
-}};
-const apiOta=async(url,method='GET')=>{
-  const response=await fetch(at(url),{method,cache:'no-store'});
-  const text=await response.text();const split=text.indexOf('\n');
-  const state=split<0?text.trim():text.slice(0,split).trim();
-  const msg=split<0?'':text.slice(split+1).trim();
-  return{state,msg,httpStatus:response.status,ok:response.ok};
+// ---- Akses API melalui pengelola koneksi tunggal (bms-link.js) ----
+// configuration-connection.js adalah satu-satunya file halaman ini yang memanggil
+// BmsLink.start(). Di WiFi, request memakai HTTP ke host WS yang sedang aktif.
+// Di BLE, request diteruskan sebagai perintah BmsLink.api(command, params).
+let csvDownloading=false;
+const getHttpBase=()=>window.BmsLink&&typeof window.BmsLink.getHttpBase==='function'
+  ? window.BmsLink.getHttpBase() : '';
+const at=u=>{const base=getHttpBase();if(!base)throw Error('HTTP ESP32 tidak tersedia. Pastikan mode WiFi aktif dan terhubung.');return base+u;};
+
+const splitApiText=(text,httpStatus=200)=>{
+  const value=String(text??'');
+  const split=value.indexOf('\n');
+  const state=split<0?value.trim():value.slice(0,split).trim();
+  const msg=split<0?'':value.slice(split+1).trim();
+  return{state,msg,httpStatus,ok:httpStatus>=200&&httpStatus<300};
 };
+
+function getBleCommand(path){
+  const parts=String(path||'').split('/').filter(Boolean);
+  if(parts.shift()!=='api'||!parts.length)throw Error('Endpoint API tidak dikenal: '+path);
+  return parts.join('_');
+}
+
+async function requestApi(url,options={}){
+  const base=getHttpBase();
+  if(base){
+    const response=await fetch(base+url,{cache:'no-store',...options});
+    return splitApiText(await response.text(),response.status);
+  }
+
+  const link=window.BmsLink;
+  if(!link||typeof link.api!=='function'||typeof link.isOpen!=='function'||!link.isOpen()||link.getMode()!==1){
+    throw Error('ESP32 belum terhubung. Pilih WiFi atau Bluetooth dan tunggu koneksi siap.');
+  }
+
+  // Rute /api/... dipetakan menjadi nama perintah BLE, mis. /api/cal/status
+  // menjadi cal_status. Query string dan body form diteruskan sebagai parameter.
+  const parsed=new URL(url,'http://bms.local');
+  const command=getBleCommand(parsed.pathname);
+  const params=Object.fromEntries(parsed.searchParams.entries());
+  const body=options.body;
+  if(body instanceof URLSearchParams){body.forEach((value,key)=>{params[key]=value;});}
+  else if(typeof body==='string'&&body){
+    const form=new URLSearchParams(body);
+    form.forEach((value,key)=>{params[key]=value;});
+  }else if(body&&typeof body==='object'){
+    Object.entries(body).forEach(([key,value])=>{params[key]=value;});
+  }
+
+  const reply=await link.api(command,params);
+  const code=Number(reply&&reply.code!==undefined?reply.code:200);
+  const payload=reply&&reply.body!==undefined?reply.body:
+    (reply&&reply.msg!==undefined?reply.msg:(reply&&reply.message!==undefined?reply.message:''));
+  if(payload&&typeof payload==='object'){
+    const state=String(payload.state??'');
+    const msg=String(payload.msg??payload.message??'');
+    return{state,msg,httpStatus:Number.isFinite(code)?code:200,ok:!Number.isFinite(code)||(code>=200&&code<300)};
+  }
+  return splitApiText(payload,Number.isFinite(code)?code:200);
+}
+
+const apiOta=(url,method='GET')=>requestApi(url,{method});
 
 // ---- OTA, Test Data, & Kalibrasi CEDV ----
 $('f').addEventListener('change',()=>{
@@ -47,6 +70,7 @@ $('f').addEventListener('change',()=>{
   $('ota-file-name').textContent=file?file.name+' · '+(file.size>=1048576?(file.size/1048576).toFixed(2)+' MB':Math.max(1,Math.round(file.size/1024))+' KB'):'Belum ada file dipilih';
 });
 $('b').onclick=async()=>{
+  if(!getHttpBase())return showOta('Upload firmware OTA menggunakan transfer file HTTP dan hanya tersedia melalui WiFi. Pindahkan koneksi ke WiFi terlebih dahulu.');
   const file=$('f').files[0];if(!file)return showOta('Pilih file .bin dulu');
   const q='?key='+encodeURIComponent($('k').value);$('b').disabled=true;
   try{
@@ -71,15 +95,117 @@ $('t').onclick=async()=>{
     showOta(r.state==='WAIT'?'Waktu habis, coba lagi':r.msg);
   }catch(e){showOta('Koneksi terputus');}finally{$('t').disabled=false;}
 };
+const isLinkOpen=()=>Boolean(window.BmsLink&&typeof window.BmsLink.isOpen==='function'&&window.BmsLink.isOpen());
+const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'?Number(window.BmsLink.getMode()):0;
 const cal=async()=>{
   try{
     const r=await apiOta('/api/cal/status');const status=r.msg||r.state;const active=/^Mode:\s*AKTIF/im.test(status);
     $('c').textContent=status;$('cs').disabled=active;$('cx').disabled=!active;
-    const download=$('csv-dl'),blocked=active||csvDownloading;
-    download.setAttribute('aria-disabled',String(active));download.style.pointerEvents=blocked?'none':'';download.style.opacity=blocked?'.45':'';
-    download.title=active?'Tekan Stop sebelum mengunduh CSV':'Download hasil kalibrasi CEDV';
-  }catch(e){$('c').textContent='Tidak dapat membaca status CEDV. Periksa koneksi ESP32.';}
+    const download=$('csv-dl'),base=getHttpBase(),connected=isLinkOpen(),mode=getLinkMode();
+    const blocked=active||csvDownloading||!connected;
+    download.href=base?base+'/api/cal/csv':'#';
+    download.setAttribute('aria-disabled',String(blocked));download.style.pointerEvents=blocked?'none':'';download.style.opacity=blocked?'.45':'';
+    download.title=active?'Tekan Stop sebelum mengunduh CSV':(!connected?'ESP32 belum terhubung':(mode===1?'Download CSV melalui Bluetooth':'Download hasil kalibrasi CEDV'));
+  }catch(e){
+    $('c').textContent='Tidak dapat membaca status CEDV. Periksa koneksi ESP32.';
+    const download=$('csv-dl'),base=getHttpBase(),connected=isLinkOpen();
+    download.href=base?base+'/api/cal/csv':'#';
+    download.setAttribute('aria-disabled','true');download.style.pointerEvents='none';download.style.opacity='.45';
+    download.title=connected?'Status CEDV belum terbaca':'ESP32 belum terhubung';
+  }
 };
+
+// Backend mengirim file CEDV dalam record biner 10-byte lewat BLE.
+// Frontend memvalidasi offset + CRC32, lalu mengubahnya ke CSV yang sama
+// dengan endpoint HTTP /api/cal/csv.
+function decodeBase64Bytes(value){
+  const binary=atob(String(value||''));
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+function joinByteChunks(chunks,total){
+  const joined=new Uint8Array(total);let offset=0;
+  for(const chunk of chunks){joined.set(chunk,offset);offset+=chunk.length;}
+  return joined;
+}
+function formatBleCsv(raw){
+  if(raw.byteLength%10!==0)throw Error('Ukuran data CSV BLE tidak sesuai format record 10 byte.');
+  const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+  const rows=['waktu_s,sel1_mV,sel2_mV,arus_mA,suhu_C'];
+  for(let offset=0;offset<raw.byteLength;offset+=10){
+    const t=view.getUint16(offset,true),v1=view.getUint16(offset+2,true),v2=view.getUint16(offset+4,true);
+    const ma=view.getInt16(offset+6,true),c10=view.getInt16(offset+8,true);
+    rows.push(`${t},${v1},${v2},${ma},${(c10/10).toFixed(1)}`);
+  }
+  return rows.join('\n')+'\n';
+}
+async function saveCsvText(csvText,filename){
+  const cap=window.Capacitor;
+  const isNative=!!(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform());
+  if(isNative){
+    const {Filesystem,Share}=cap.Plugins||{};
+    if(!Filesystem||!Share)throw Error('Plugin Capacitor Filesystem/Share belum terpasang. Pastikan sudah npm install dan npx cap sync android.');
+    const saved=await Filesystem.writeFile({path:filename,data:csvText,directory:'CACHE',encoding:'utf8'});
+    await Share.share({title:'Export CSV Kalibrasi CEDV',files:[saved.uri],dialogTitle:'Simpan atau Bagikan CSV'});
+    return;
+  }
+  const blob=new Blob([csvText],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+  anchor.href=url;anchor.download=filename;anchor.style.display='none';
+  document.body.appendChild(anchor);anchor.click();anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function downloadCsvOverBle(){
+  const link=window.BmsLink;
+  if(!link||!link.isOpen()||Number(link.getMode())!==1)throw Error('Koneksi Bluetooth belum siap.');
+  let expectedSize=null,received=0,chunks=[];
+  let resolveEnd,rejectEnd,settled=false;
+  const ended=new Promise((resolve,reject)=>{resolveEnd=resolve;rejectEnd=reject;});
+  // Tangani rejection lebih awal; csv_end dapat datang sebelum balasan csv_get selesai diproses.
+  ended.catch(()=>{});
+  const finishError=error=>{if(settled)return;settled=true;rejectEnd(error instanceof Error?error:Error(String(error)));};
+  const onMessage=event=>{
+    const message=event.detail||{};
+    if(message.type==='csv'){
+      try{
+        const offset=Number(message.off),bytes=decodeBase64Bytes(message.data);
+        if(!Number.isInteger(offset)||offset!==received)throw Error('Urutan potongan CSV BLE tidak valid.');
+        chunks.push(bytes);received+=bytes.length;
+        const progress=expectedSize>0?Math.min(100,Math.floor(received/expectedSize*100)):0;
+        $('c').textContent=`Mengunduh CSV melalui Bluetooth... ${progress}% (${received}/${expectedSize||'...'} byte)`;
+      }catch(error){finishError(error);}
+    }else if(message.type==='csv_end'&&!settled){settled=true;resolveEnd(message);}
+  };
+  window.addEventListener('bms-configuration-message',onMessage);
+  const timeout=setTimeout(()=>finishError(Error('Waktu unduh CSV BLE habis. Periksa koneksi Bluetooth dan coba lagi.')),120000);
+  try{
+    $('c').textContent='Memulai unduhan CSV melalui Bluetooth...';
+    const startReply=await link.api('csv_get');
+    const code=Number(startReply&&startReply.code!==undefined?startReply.code:200);
+    const body=String(startReply&&startReply.body!==undefined?startReply.body:'');
+    if(code<200||code>=300)throw Error(body||`Backend menolak unduhan CSV (HTTP ${code}).`);
+    const parsed=splitApiText(body,code);
+    if(parsed.state!=='OK'||!/^\d+$/.test(parsed.msg))throw Error(body||'Backend tidak memulai transfer CSV.');
+    expectedSize=Number(parsed.msg);
+    const end=await ended;
+    const endSize=Number(end.size),endCrc=String(end.crc||'').toLowerCase().replace(/^0x/,'').padStart(8,'0');
+    if(received!==expectedSize||received!==endSize)throw Error(`Ukuran CSV tidak cocok (${received}/${expectedSize}, backend ${endSize} byte).`);
+    const raw=joinByteChunks(chunks,received);
+    const actualCrc=crc32(raw).toLowerCase().padStart(8,'0');
+    if(actualCrc!==endCrc)throw Error(`CRC CSV tidak cocok (diterima ${actualCrc}, backend ${endCrc}).`);
+    const csvText=formatBleCsv(raw);
+    const stamp=new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
+    const filename='cedv_log_'+stamp+'.csv';
+    await saveCsvText(csvText,filename);
+    const ack=await link.api('csv_ok',{crc:actualCrc});
+    const ackCode=Number(ack&&ack.code!==undefined?ack.code:200);
+    if(ackCode<200||ackCode>=300)throw Error(String(ack&&ack.body||'CSV berhasil disimpan, tetapi backend belum menerima konfirmasi CRC.'));
+    $('c').textContent=`CSV berhasil diunduh melalui Bluetooth (${received} byte).`;
+  }finally{
+    clearTimeout(timeout);window.removeEventListener('bms-configuration-message',onMessage);
+  }
+}
 $('cs').onclick=async()=>{
   $('cs').disabled=true;try{let r=await apiOta('/api/cal/start','POST');
     if(r.state==='CONFIRM'){if(!confirm('CSV kalibrasi lama belum diunduh. Memulai ulang akan menimpa data lama. Lanjutkan?'))return;r=await apiOta('/api/cal/start?force=1','POST');}
@@ -91,24 +217,38 @@ $('cx').onclick=async()=>{
   catch(e){$('c').textContent='Gagal menghentikan kalibrasi: koneksi ESP32 terputus.';}finally{$('cx').disabled=false;}
 };
 $('csv-dl').addEventListener('click',async e=>{
-  const download=$('csv-dl');if(download.getAttribute('aria-disabled')==='true'){e.preventDefault();return;}
+  const download=$('csv-dl'),base=getHttpBase(),mode=getLinkMode();
+  if(download.getAttribute('aria-disabled')==='true'){
+    e.preventDefault();$('c').textContent='Tekan Stop sebelum mengunduh CSV atau tunggu koneksi ESP32 siap.';return;
+  }
+  if(!base&&mode!==1){e.preventDefault();$('c').textContent='ESP32 belum terhubung. Tunggu koneksi siap lalu coba lagi.';return;}
+  if(!base&&mode===1){
+    e.preventDefault();if(csvDownloading)return;
+    csvDownloading=true;download.style.pointerEvents='none';download.style.opacity='.45';
+    try{await downloadCsvOverBle();}
+    catch(err){const msg=err&&err.message?String(err.message):String(err||'');$('c').textContent='Gagal mengunduh CSV BLE: '+(msg||'koneksi terputus.');}
+    finally{csvDownloading=false;cal();}
+    return;
+  }
+  download.href=base+'/api/cal/csv';
   const cap=window.Capacitor,isNative=!!(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform());
-  if(!isNative){if(!BASE){e.preventDefault();$('c').textContent='ESP32 belum terhubung. Tidak dapat mengunduh CSV.';}return;}
-  e.preventDefault();if(csvDownloading)return;if(!BASE){$('c').textContent='ESP32 belum terhubung. Tidak dapat mengunduh CSV.';return;}
+  if(!isNative)return;
+  e.preventDefault();if(csvDownloading)return;
   const {Filesystem,Share}=cap.Plugins||{};
   if(!Filesystem||!Share){$('c').textContent='Plugin Capacitor Filesystem/Share belum terpasang. Pastikan sudah npm install dan npx cap sync android.';return;}
   csvDownloading=true;const prevText=download.textContent;download.textContent='Mengunduh CSV...';download.style.pointerEvents='none';download.style.opacity='.45';
   try{
-    const res=await fetch(at('/api/cal/csv'),{cache:'no-store'});if(!res.ok){const errText=await res.text().catch(()=>'');throw new Error('HTTP '+res.status+(errText?': '+errText.trim():''));}
+    const res=await fetch(base+'/api/cal/csv',{cache:'no-store'});if(!res.ok){const errText=await res.text().catch(()=> '');throw new Error('HTTP '+res.status+(errText?': '+errText.trim():''));}
     const csvText=await res.text(),disp=res.headers.get('content-disposition')||'',match=/filename\*?=(?:UTF-8''|")?([^";\r\n]+)/i.exec(disp);
     const stamp=new Date().toISOString().replace(/[-:T]/g,'').slice(0,14),rawName=match?decodeURIComponent(match[1].replace(/["']/g,'')):'cedv_cal_'+stamp+'.csv';
     const filename=rawName.replace(/[^a-zA-Z0-9._-]/g,'_')||('cedv_cal_'+stamp+'.csv');
     const saved=await Filesystem.writeFile({path:filename,data:csvText,directory:'CACHE',encoding:'utf8'});
     await Share.share({title:'Export CSV Kalibrasi CEDV',files:[saved.uri],dialogTitle:'Simpan atau Bagikan CSV'});
   }catch(err){const msg=err&&err.message?String(err.message):String(err||'');if(!/cancel/i.test(msg))$('c').textContent='Gagal export CSV: '+(msg||'koneksi terputus.');}
-  finally{csvDownloading=false;download.textContent=prevText;const active=download.getAttribute('aria-disabled')==='true';download.style.pointerEvents=active?'none':'';download.style.opacity=active?'.45':'';}
+  finally{csvDownloading=false;download.textContent=prevText;cal();}
 });
-setInterval(cal,5000);connect();
+setInterval(cal,5000);
+cal();
 
 // ---- Data Flash R&W & Command Sender ----
 const KEY='bq4050_df';
@@ -215,7 +355,7 @@ $('del').onclick=()=>{
 };
 const run=async params=>{
   if(busy)return;busy=true;document.querySelectorAll('#rd,#wr,#send').forEach(b=>b.disabled=true);
-  const api=async(url,opt)=>{const response=await fetch(at(url),opt);const t=await response.text();const n=t.indexOf('\n');return[t.slice(0,n),t.slice(n+1)];};
+  const api=async(url,opt)=>{const response=await requestApi(url,opt);return[response.state,response.msg];};
   try{
     show('Memproses...');let [s,m]=await api('/api/job',{method:'POST',body:new URLSearchParams(params)});
     if(s==='ID'){const id=m;let polls=0;do{await sleep(250);[s,m]=await api('/api/result?id='+encodeURIComponent(id),{cache:'no-store'});polls++;}while(s==='WAIT'&&polls<120);if(s==='WAIT')m='Backend belum mengembalikan hasil dalam 30 detik.\nJangan ulangi Write/Command sebelum memeriksa kondisi gauge.';}
