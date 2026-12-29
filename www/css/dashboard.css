@@ -412,19 +412,14 @@
       transform: translateY(2px);
     }
     .cycle-count-buffer-icon {
-      flex: 0 0 auto;
-      margin-left: auto;
-      color: #38bdf8;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 27px;
-      line-height: 1;
-      text-align: right;
-      text-shadow: 0 0 8px rgba(56, 189, 248, .42);
-      will-change: transform;
-      animation: lifecycleBufferSpin 1.8s linear infinite;
-    }
-    @keyframes lifecycleBufferSpin {
-      to { transform: rotate(360deg); }
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: #38bdf8;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 27px;
+    line-height: 1;
+    text-align: right;
+    text-shadow: 0 0 8px rgba(56, 189, 248, .42);
     }
     @media (max-width: 380px) {
       .lifecycle-metric-card { min-height: 94px; padding: 9px 10px; }
@@ -432,9 +427,6 @@
       .lifecycle-subcard-grid .remain-capacity-label { font-size: 7.2px; }
       .lifecycle-subcard-grid .remain-capacity-value { font-size: 8.1px; }
       .lifecycle-section-title { font-size: 9px; letter-spacing: 0; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .cycle-count-buffer-icon { animation: none; }
     }
 
     .temp-thermometer {
