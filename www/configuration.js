@@ -104,7 +104,7 @@ const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'
   const button=$('step-up-toggle'),stateLabel=$('step-up-state'),hint=$('step-up-hint');
   if(!button||!stateLabel)return; // halaman lama tanpa komponen Step Up tetap berjalan normal
 
-  let knownOn=null,pending=false,refreshing=false,wasConnected=false;
+  let knownOn=null,pending=false,refreshing=false,wasConnected=false,lastTry=0;
   const render=data=>{
     if(!data||typeof data.on!=='boolean')return;
     knownOn=data.on;
@@ -120,6 +120,7 @@ const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'
     button.disabled=pending||!isLinkOpen();
   };
   const parseReply=response=>{
+    if(response&&response.httpStatus===404)throw Error('firmware ESP32 belum punya fitur Step Up (perlu v1.5.0).');
     if(!response||!response.ok)throw Error(response&&response.msg?response.msg:'Perintah Step Up ditolak ESP32.');
     let data;try{data=JSON.parse(response.msg||'');}catch(_){throw Error('Balasan status Step Up tidak valid.');}
     if(!data||typeof data.on!=='boolean')throw Error('State Step Up tidak ditemukan pada balasan ESP32.');
@@ -127,9 +128,12 @@ const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'
   };
   const refresh=async()=>{
     if(refreshing||!isLinkOpen())return;
-    refreshing=true;
+    refreshing=true;lastTry=Date.now();
     try{render(parseReply(await requestApi('/api/step_up/status')));}
-    catch(error){if(knownOn===null)stateLabel.textContent='Menunggu status ESP32...';}
+    catch(error){
+      console.warn('Status Step Up gagal:',error);
+      if(knownOn===null)stateLabel.textContent='Status belum terbaca: '+(error&&error.message?error.message:'koneksi terputus');
+    }
     finally{refreshing=false;button.disabled=pending||!isLinkOpen()||knownOn===null;}
   };
   button.addEventListener('click',async()=>{
@@ -155,6 +159,7 @@ const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'
     if(!connected){wasConnected=false;button.disabled=true;return;}
     if(!wasConnected){wasConnected=true;knownOn=null;button.disabled=true;stateLabel.textContent='Menyinkronkan state GPIO0...';refresh();}
     else if(!pending)button.disabled=knownOn===null;
+    if(knownOn===null&&Date.now()-lastTry>3000)refresh(); // ulangi sampai status terbaca
   },750);
   refresh();
 })();
