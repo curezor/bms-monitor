@@ -97,6 +97,68 @@ $('t').onclick=async()=>{
 };
 const isLinkOpen=()=>Boolean(window.BmsLink&&typeof window.BmsLink.isOpen==='function'&&window.BmsLink.isOpen());
 const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'?Number(window.BmsLink.getMode()):0;
+
+// ---- Step Up Power Control (GPIO0, aktif-low) ----
+// HTML menyediakan #step-up-toggle, #step-up-state, dan #step-up-hint.
+(()=>{
+  const button=$('step-up-toggle'),stateLabel=$('step-up-state'),hint=$('step-up-hint');
+  if(!button||!stateLabel)return; // halaman lama tanpa komponen Step Up tetap berjalan normal
+
+  let knownOn=null,pending=false,refreshing=false,wasConnected=false;
+  const render=data=>{
+    if(!data||typeof data.on!=='boolean')return;
+    knownOn=data.on;
+    stateLabel.textContent=knownOn
+      ?'AKTIF · GPIO0 INPUT (aktif-low / level 0)'
+      :'NONAKTIF · GPIO0 OUTPUT HIGH (3.3 V / level 1)';
+    button.textContent=knownOn?'Matikan Step Up':'Nyalakan Step Up';
+    button.setAttribute('aria-pressed',String(knownOn));
+    button.dataset.state=knownOn?'on':'off';
+    if(hint)hint.textContent=knownOn
+      ?'GPIO0 berada pada mode INPUT. Untuk mematikan, GPIO0 diubah menjadi OUTPUT HIGH 3.3 V.'
+      :'GPIO0 mengeluarkan HIGH 3.3 V. Untuk menyalakan, GPIO0 diubah menjadi INPUT (aktif-low).';
+    button.disabled=pending||!isLinkOpen();
+  };
+  const parseReply=response=>{
+    if(!response||!response.ok)throw Error(response&&response.msg?response.msg:'Perintah Step Up ditolak ESP32.');
+    let data;try{data=JSON.parse(response.msg||'');}catch(_){throw Error('Balasan status Step Up tidak valid.');}
+    if(!data||typeof data.on!=='boolean')throw Error('State Step Up tidak ditemukan pada balasan ESP32.');
+    return data;
+  };
+  const refresh=async()=>{
+    if(refreshing||!isLinkOpen())return;
+    refreshing=true;
+    try{render(parseReply(await requestApi('/api/step_up/status')));}
+    catch(error){if(knownOn===null)stateLabel.textContent='Menunggu status ESP32...';}
+    finally{refreshing=false;button.disabled=pending||!isLinkOpen()||knownOn===null;}
+  };
+  button.addEventListener('click',async()=>{
+    if(pending||knownOn===null)return;
+    if(!isLinkOpen()){stateLabel.textContent='ESP32 belum terhubung.';button.disabled=true;return;}
+    const nextOn=!knownOn;pending=true;button.disabled=true;
+    stateLabel.textContent=nextOn?'Mengaktifkan Step Up...':'Mematikan Step Up...';
+    try{
+      const response=await requestApi('/api/step_up/set',{method:'POST',body:new URLSearchParams({state:nextOn?'on':'off'})});
+      render(parseReply(response));
+    }catch(error){
+      stateLabel.textContent='Gagal mengubah Step Up: '+(error&&error.message?error.message:'koneksi terputus');
+    }finally{pending=false;button.disabled=!isLinkOpen()||knownOn===null;}
+  });
+  window.addEventListener('bms-configuration-message',event=>{
+    const message=event.detail||{};
+    if(message.type==='step_up')render(message);
+  });
+
+  // Deteksi sambungan ulang. Snapshot backend akan mengirim state terbaru saat link siap.
+  setInterval(()=>{
+    const connected=isLinkOpen();
+    if(!connected){wasConnected=false;button.disabled=true;return;}
+    if(!wasConnected){wasConnected=true;knownOn=null;button.disabled=true;stateLabel.textContent='Menyinkronkan state GPIO0...';refresh();}
+    else if(!pending)button.disabled=knownOn===null;
+  },750);
+  refresh();
+})();
+
 const cal=async()=>{
   try{
     const r=await apiOta('/api/cal/status');const status=r.msg||r.state;const active=/^Mode:\s*AKTIF/im.test(status);
