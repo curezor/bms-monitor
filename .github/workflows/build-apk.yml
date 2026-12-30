@@ -50,6 +50,20 @@ jobs:
         run: |
           npx cap sync android
 
+      - name: Ganti Icon Android
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi*
+          cp app-icons/icon-48.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+          cp app-icons/icon-48.png android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
+          cp app-icons/icon-72.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+          cp app-icons/icon-72.png android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
+          cp app-icons/icon-96.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          cp app-icons/icon-96.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
+          cp app-icons/icon-144.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          cp app-icons/icon-144.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
+          cp app-icons/icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp app-icons/icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+
       - name: Enable HTTP for ESP32 connection
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -61,7 +75,6 @@ jobs:
           fi
 
           grep 'usesCleartextTraffic' "$MANIFEST"
-
 
       - name: Add Bluetooth BLE Permissions
         run: |

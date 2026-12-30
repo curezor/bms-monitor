@@ -3,8 +3,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const crc32=u=>{let c=-1;for(let i=0;i<u.length;i++){c^=u[i];for(let j=0;j<8;j++)c=(c>>>1)^(0xEDB88320&-(c&1));}return((c^-1)>>>0).toString(16);};
 // ---- Akses API melalui pengelola koneksi tunggal (bms-link.js) ----
 // configuration-connection.js adalah satu-satunya file halaman ini yang memanggil
-// BmsLink.start(). Di WiFi, request memakai HTTP ke host WS yang sedang aktif.
-// Di BLE, request diteruskan sebagai perintah BmsLink.api(command, params).
+// BmsLink.start(). API umum memakai HTTP di WiFi dan BmsLink.api di BLE;
+// kontrol Step Up memakai WebSocket yang sama di kedua mode agar respons relay cepat.
 let csvDownloading=false;
 const getHttpBase=()=>window.BmsLink&&typeof window.BmsLink.getHttpBase==='function'
   ? window.BmsLink.getHttpBase() : '';
@@ -99,69 +99,116 @@ const isLinkOpen=()=>Boolean(window.BmsLink&&typeof window.BmsLink.isOpen==='fun
 const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'?Number(window.BmsLink.getMode()):0;
 
 // ---- Step Up Power Control (GPIO0, aktif-low) ----
-// HTML menyediakan #step-up-toggle, #step-up-state, dan #step-up-hint.
+// Step Up dikendalikan lewat WebSocket yang sudah aktif (WiFi maupun BLE),
+// sehingga tidak membuat koneksi HTTP baru setiap kali relay ditekan.
 (()=>{
   const button=$('step-up-toggle'),stateLabel=$('step-up-state'),hint=$('step-up-hint');
-  if(!button||!stateLabel)return; // halaman lama tanpa komponen Step Up tetap berjalan normal
+  const toggleLabel=$('step-up-toggle-label');
+  if(!button||!stateLabel)return;
 
-  let knownOn=null,pending=false,refreshing=false,wasConnected=false,lastTry=0;
+  let knownOn=null,pending=false,refreshing=false,wasConnected=false;
+  let syncAttempts=0,syncRetryTimer=null;
   const render=data=>{
     if(!data||typeof data.on!=='boolean')return;
     knownOn=data.on;
+    syncAttempts=0;
+    clearTimeout(syncRetryTimer);
+    syncRetryTimer=null;
+    button.setAttribute('aria-checked',String(knownOn));
+    button.dataset.state=knownOn?'on':'off';
+    if(toggleLabel)toggleLabel.textContent=knownOn?'ON':'OFF';
     stateLabel.textContent=knownOn
       ?'AKTIF · GPIO0 INPUT (aktif-low / level 0)'
       :'NONAKTIF · GPIO0 OUTPUT HIGH (3.3 V / level 1)';
-    button.textContent=knownOn?'Matikan Step Up':'Nyalakan Step Up';
-    button.setAttribute('aria-pressed',String(knownOn));
-    button.dataset.state=knownOn?'on':'off';
     if(hint)hint.textContent=knownOn
-      ?'GPIO0 berada pada mode INPUT. Untuk mematikan, GPIO0 diubah menjadi OUTPUT HIGH 3.3 V.'
-      :'GPIO0 mengeluarkan HIGH 3.3 V. Untuk menyalakan, GPIO0 diubah menjadi INPUT (aktif-low).';
+      ?'Step Up aktif. GPIO0 berada pada mode INPUT (aktif-low).'
+      :'Step Up nonaktif. GPIO0 ditahan pada OUTPUT HIGH (3.3 V).';
     button.disabled=pending||!isLinkOpen();
   };
   const parseReply=response=>{
-    if(response&&response.httpStatus===404)throw Error('firmware ESP32 belum punya fitur Step Up (perlu v1.5.0).');
-    if(!response||!response.ok)throw Error(response&&response.msg?response.msg:'Perintah Step Up ditolak ESP32.');
-    let data;try{data=JSON.parse(response.msg||'');}catch(_){throw Error('Balasan status Step Up tidak valid.');}
+    const code=Number(response&&response.code!==undefined?response.code:200);
+    const body=String(response&&response.body!==undefined?response.body:'');
+    const parsed=splitApiText(body,Number.isFinite(code)?code:200);
+    if(!parsed.ok)throw Error(parsed.msg||'Perintah Step Up ditolak ESP32.');
+    let data;try{data=JSON.parse(parsed.msg||'');}catch(_){throw Error('Balasan status Step Up tidak valid.');}
     if(!data||typeof data.on!=='boolean')throw Error('State Step Up tidak ditemukan pada balasan ESP32.');
     return data;
   };
+  const requestStepUp=async(command,params={})=>{
+    const link=window.BmsLink;
+    if(!link||!link.isOpen()||typeof link.api!=='function')throw Error('ESP32 belum terhubung.');
+    // Timeout pendek karena operasi GPIO hanya mengubah arah/level pin.
+    return link.api(command,params,3000);
+  };
   const refresh=async()=>{
     if(refreshing||!isLinkOpen())return;
-    refreshing=true;lastTry=Date.now();
-    try{render(parseReply(await requestApi('/api/step_up/status')));}
+    refreshing=true;
+    try{render(parseReply(await requestStepUp('step_up_status')));}
     catch(error){
       console.warn('Status Step Up gagal:',error);
-      if(knownOn===null)stateLabel.textContent='Status belum terbaca: '+(error&&error.message?error.message:'koneksi terputus');
+      if(knownOn===null){
+        stateLabel.textContent='Status belum terbaca: '+(error&&error.message?error.message:'koneksi terputus');
+        if(isLinkOpen()&&syncAttempts<3&&!syncRetryTimer){
+          syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;syncAttempts+=1;refresh();},800);
+        }
+      }
     }
     finally{refreshing=false;button.disabled=pending||!isLinkOpen()||knownOn===null;}
   };
   button.addEventListener('click',async()=>{
     if(pending||knownOn===null)return;
     if(!isLinkOpen()){stateLabel.textContent='ESP32 belum terhubung.';button.disabled=true;return;}
-    const nextOn=!knownOn;pending=true;button.disabled=true;
+    const nextOn=!knownOn;
+    pending=true;
+    button.disabled=true;
+    button.setAttribute('aria-busy','true');
+    button.dataset.pendingState=nextOn?'on':'off';
+    button.classList.add('is-pending');
     stateLabel.textContent=nextOn?'Mengaktifkan Step Up...':'Mematikan Step Up...';
     try{
-      const response=await requestApi('/api/step_up/set',{method:'POST',body:new URLSearchParams({state:nextOn?'on':'off'})});
+      const response=await requestStepUp('step_up_set',{state:nextOn?'on':'off'});
       render(parseReply(response));
     }catch(error){
-      stateLabel.textContent='Gagal mengubah Step Up: '+(error&&error.message?error.message:'koneksi terputus');
-    }finally{pending=false;button.disabled=!isLinkOpen()||knownOn===null;}
+      stateLabel.textContent='Konfirmasi tertunda: '+(error&&error.message?error.message:'koneksi terputus')+'. Memeriksa state perangkat...';
+      // Perintah bisa saja diterapkan ESP32 meski ACK terputus; baca state aktual.
+      knownOn=null;
+      await refresh();
+    }finally{
+      pending=false;
+      button.setAttribute('aria-busy','false');
+      button.classList.remove('is-pending');
+      delete button.dataset.pendingState;
+      button.disabled=!isLinkOpen()||knownOn===null;
+    }
   });
   window.addEventListener('bms-configuration-message',event=>{
     const message=event.detail||{};
     if(message.type==='step_up')render(message);
   });
-
-  // Deteksi sambungan ulang. Snapshot backend akan mengirim state terbaru saat link siap.
-  setInterval(()=>{
-    const connected=isLinkOpen();
-    if(!connected){wasConnected=false;button.disabled=true;return;}
-    if(!wasConnected){wasConnected=true;knownOn=null;button.disabled=true;stateLabel.textContent='Menyinkronkan state GPIO0...';refresh();}
-    else if(!pending)button.disabled=knownOn===null;
-    if(knownOn===null&&Date.now()-lastTry>3000)refresh(); // ulangi sampai status terbaca
-  },750);
-  refresh();
+  window.addEventListener('bms-link-state',event=>{
+    const connected=Boolean(event.detail&&event.detail.connected)&&isLinkOpen();
+    if(!connected){
+      wasConnected=false;
+      clearTimeout(syncRetryTimer);
+      syncRetryTimer=null;
+      syncAttempts=0;
+      button.disabled=true;
+      return;
+    }
+    if(!wasConnected){
+      wasConnected=true;
+      knownOn=null;
+      syncAttempts=0;
+      button.disabled=true;
+      stateLabel.textContent='Menyinkronkan state GPIO0...';
+      refresh();
+    }
+  });
+  window.addEventListener('pageshow',()=>{if(isLinkOpen())refresh();});
+  if(isLinkOpen()){
+    wasConnected=true;
+    refresh();
+  }
 })();
 
 const cal=async()=>{

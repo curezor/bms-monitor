@@ -19,7 +19,8 @@
 //     onMode: (mode) => { ... },          // 0 = WiFi, 1 = BLE
 //   });
 //   await BmsLink.setMode(1);             // lempar Error bila ditolak
-//   const r = await BmsLink.api('cal_status');   // khusus BLE: { code, body }
+//   const r = await BmsLink.api('step_up_set', { state: 'on' }); // { code, body }
+//   API WebSocket ini tersedia pada BLE dan pada endpoint WiFi yang diizinkan firmware.
 //
 // Kalau PIN selalu gagal setelah ESP32 di-flash ulang: "Lupakan perangkat" di pengaturan Bluetooth HP.
 (function () {
@@ -33,6 +34,10 @@
   const TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
   const KEY_LINK = 'bms.link';   // 'wifi' | 'ble'
   const KEY_DEVICE = 'bms.bleId';
+  const KEY_WS_INDEX = 'bms.wsIndex'; // alamat STA/AP terakhir yang berhasil
+  const WIFI_CONNECT_TIMEOUT_MS = 2200;
+  const WIFI_RETRY_DELAY_MS = 450;
+  const BLE_RETRY_DELAY_MS = 900;
 
   const store = {
     get: (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } },
@@ -49,13 +54,22 @@
   let current = null;    // { send(text), close() }
   let open = false;
   let failures = 0;
-  let urlIndex = 0;
+  const savedUrlIndex = Number(store.get(KEY_WS_INDEX));
+  let urlIndex = Number.isInteger(savedUrlIndex) && savedUrlIndex >= 0 && savedUrlIndex < WS_URLS.length
+    ? savedUrlIndex : 0;
   let retryTimer = null;
   let espMode = null;
   const waiters = new Map();
 
   const name = () => (kind === 'ble' ? 'BLE' : 'WS');
   const status = (ok, text) => opts.onStatus?.(ok, text);
+  const emitLinkState = () => {
+    try {
+      window.dispatchEvent(new CustomEvent('bms-link-state', {
+        detail: { connected: open, mode: kind === 'ble' ? 1 : 0, transport: name() }
+      }));
+    } catch (_) {}
+  };
 
   function settle(key, value, error) {
     const waiter = waiters.get(key);
@@ -71,10 +85,12 @@
     session += 1;
     clearTimeout(retryTimer);
     const link = current;
+    const wasOpen = open;
     current = null;
     open = false;
     if (link) link.close();
     Array.from(waiters.keys()).forEach((key) => settle(key, null, new Error('Koneksi terputus')));
+    if (wasOpen) emitLinkState();
   }
 
   function connect() {
@@ -95,7 +111,10 @@
 
     if (!wasOpen) {
       failures += 1;
-      if (kind === 'wifi') urlIndex = (urlIndex + 1) % WS_URLS.length;
+      if (kind === 'wifi') {
+        urlIndex = (urlIndex + 1) % WS_URLS.length;
+        store.set(KEY_WS_INDEX, String(urlIndex));
+      }
       // Mode ESP32 mungkin sudah berubah: coba jalur satunya.
       const limit = kind === 'wifi' ? 4 : 2;
       if (failures >= limit && (kind === 'ble' || store.get(KEY_DEVICE))) {
@@ -104,14 +123,16 @@
       }
     }
     status(false, `${name()} RECONNECT...`);
-    retryTimer = setTimeout(connect, 2000);
+    retryTimer = setTimeout(connect, kind === 'wifi' ? WIFI_RETRY_DELAY_MS : BLE_RETRY_DELAY_MS);
   }
 
   function opened(id) {
     if (id !== session || open) return;
     open = true;
     failures = 0;
+    if (kind === 'wifi') store.set(KEY_WS_INDEX, String(urlIndex));
     send({ type: 'set_profile', profile: opts.profile || 'config' });
+    emitLinkState();
     status(true, `${name()} ESP32 OK`);
     opts.onOpen?.();
   }
@@ -148,7 +169,7 @@
       lost(id);
       return;
     }
-    const timer = setTimeout(() => socket.close(), 4000);
+    const timer = setTimeout(() => socket.close(), WIFI_CONNECT_TIMEOUT_MS);
     current = {
       send: (text) => socket.send(text),
       close: () => { clearTimeout(timer); try { socket.close(); } catch (_) {} },
@@ -210,7 +231,8 @@
       await ble.disconnect({ deviceId }).catch(() => {});
       if (stale()) return;
       current = {
-        send: (text) => write(text).catch((error) => console.warn('BLE write gagal:', error)),
+        // Biarkan penolakan write diteruskan ke request() agar UI tidak menunggu timeout.
+        send: (text) => write(text),
         close,
       };
       handles.push(await ble.addListener(`disconnected|${deviceId}`, () => lost(id)));
@@ -243,10 +265,11 @@
       }));
       await ble.startNotifications({ deviceId, service: SVC, characteristic: TX });
 
-      // Minta snapshot; diulang sampai ESP32 membalas (enkripsi mungkin belum selesai).
-      for (let i = 0; i < 10 && !stale() && !open; i += 1) {
+      // Snapshot biasanya tiba segera setelah sync diproses di loop ESP32.
+      // Interval pendek ini hanya untuk mengulang bila notifikasi awal terlambat.
+      for (let i = 0; i < 8 && !stale() && !open; i += 1) {
         await write('{"cmd":"sync"}').catch(() => {});
-        await sleep(1500);
+        await sleep(250);
       }
       if (!stale() && !open) lost(id);
     } catch (error) {
@@ -256,15 +279,26 @@
   }
 
   // ---------------------------------------------------------------- API publik
-  function send(message) {
+  function transmit(message, onFailure) {
     if (!open || !current) return false;
     try {
-      current.send(typeof message === 'string' ? message : JSON.stringify(message));
+      const result = current.send(typeof message === 'string' ? message : JSON.stringify(message));
+      if (result && typeof result.then === 'function') {
+        result.catch((error) => {
+          console.warn('Gagal kirim:', error);
+          onFailure?.(error);
+        });
+      }
       return true;
     } catch (error) {
       console.warn('Gagal kirim:', error);
+      onFailure?.(error);
       return false;
     }
+  }
+
+  function send(message) {
+    return transmit(message);
   }
 
   function request(key, message, timeoutMs) {
@@ -273,7 +307,8 @@
       // Daftarkan waiter sebelum mengirim agar balasan cepat tidak terlewat.
       const timer = setTimeout(() => settle(key, null, new Error('ESP32 tidak membalas')), timeoutMs);
       waiters.set(key, { resolve, reject, timer });
-      if (!send(message)) settle(key, null, new Error('ESP32 belum terhubung'));
+      if (!transmit(message, (error) => settle(key, null, error)))
+        settle(key, null, new Error('ESP32 belum terhubung'));
     });
   }
 
@@ -292,15 +327,15 @@
     const next = Number(ack.mode) === 1 ? 'ble' : 'wifi';
     espMode = ack.mode;
     store.set(KEY_LINK, next);
-    if (next !== kind) switchTo(next, 2500);  // ESP32 pindah radio 1 detik setelah ack
+    if (next !== kind) switchTo(next, 1300);  // backend menunggu 1 detik setelah ACK
     return ack.mode;
   }
 
-  // Khusus BLE: pengganti HTTP API. "body" sama dengan teks balasan HTTP.
-  function api(cmd, params = {}) {
+  // API berbasis WebSocket. Firmware mengizinkan semua API BLE dan Step Up pada WiFi.
+  function api(cmd, params = {}, timeoutMs = 8000) {
     const message = { cmd };
     Object.entries(params).forEach(([key, value]) => { message[key] = String(value); });
-    return request(`api:${cmd}`, message, 8000);
+    return request(`api:${cmd}`, message, timeoutMs);
   }
 
   function start(options) {
