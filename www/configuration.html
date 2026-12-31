@@ -49,15 +49,18 @@
 </header>
 <main>
   <div class="gpio-row">
-  <button onclick="controlGpio(0, 0, this)">
+  <button type="button" onclick="controlGpio(0, 0, this)">
     STEP UP ON
   </button>
 
-  <button onclick="controlGpio(0, 1, this)">
+  <button type="button" onclick="controlGpio(0, 1, this)">
     STEP UP OFF
   </button>
 </div>
-  <div>
+
+<div id="gpio-status" aria-live="polite">
+  STEP-UP belum ada perintah.
+</div>
     <section id="csv-db">
       <h2>Database Data Flash (CSV Lokal)</h2>
       <div class="csv-upload-line">
