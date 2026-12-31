@@ -3,8 +3,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const crc32=u=>{let c=-1;for(let i=0;i<u.length;i++){c^=u[i];for(let j=0;j<8;j++)c=(c>>>1)^(0xEDB88320&-(c&1));}return((c^-1)>>>0).toString(16);};
 // ---- Akses API melalui pengelola koneksi tunggal (bms-link.js) ----
 // configuration-connection.js adalah satu-satunya file halaman ini yang memanggil
-// BmsLink.start(). API umum memakai HTTP di WiFi dan BmsLink.api di BLE;
-// kontrol Step Up memakai WebSocket yang sama di kedua mode agar respons relay cepat.
+// BmsLink.start(). Di WiFi, request memakai HTTP ke host WS yang sedang aktif.
+// Di BLE, request diteruskan sebagai perintah BmsLink.api(command, params).
 let csvDownloading=false;
 const getHttpBase=()=>window.BmsLink&&typeof window.BmsLink.getHttpBase==='function'
   ? window.BmsLink.getHttpBase() : '';
@@ -97,120 +97,6 @@ $('t').onclick=async()=>{
 };
 const isLinkOpen=()=>Boolean(window.BmsLink&&typeof window.BmsLink.isOpen==='function'&&window.BmsLink.isOpen());
 const getLinkMode=()=>window.BmsLink&&typeof window.BmsLink.getMode==='function'?Number(window.BmsLink.getMode()):0;
-
-// ---- Step Up Power Control (GPIO0, aktif-low) ----
-// Step Up dikendalikan lewat WebSocket yang sudah aktif (WiFi maupun BLE),
-// sehingga tidak membuat koneksi HTTP baru setiap kali relay ditekan.
-(()=>{
-  const button=$('step-up-toggle'),stateLabel=$('step-up-state'),hint=$('step-up-hint');
-  const toggleLabel=$('step-up-toggle-label');
-  if(!button||!stateLabel)return;
-
-  let knownOn=null,pending=false,refreshing=false,wasConnected=false;
-  let syncAttempts=0,syncRetryTimer=null;
-  const render=data=>{
-    if(!data||typeof data.on!=='boolean')return;
-    knownOn=data.on;
-    syncAttempts=0;
-    clearTimeout(syncRetryTimer);
-    syncRetryTimer=null;
-    button.setAttribute('aria-checked',String(knownOn));
-    button.dataset.state=knownOn?'on':'off';
-    if(toggleLabel)toggleLabel.textContent=knownOn?'ON':'OFF';
-    stateLabel.textContent=knownOn
-      ?'AKTIF · GPIO0 INPUT (aktif-low / level 0)'
-      :'NONAKTIF · GPIO0 OUTPUT HIGH (3.3 V / level 1)';
-    if(hint)hint.textContent=knownOn
-      ?'Step Up aktif. GPIO0 berada pada mode INPUT (aktif-low).'
-      :'Step Up nonaktif. GPIO0 ditahan pada OUTPUT HIGH (3.3 V).';
-    button.disabled=pending||!isLinkOpen();
-  };
-  const parseReply=response=>{
-    const code=Number(response&&response.code!==undefined?response.code:200);
-    const body=String(response&&response.body!==undefined?response.body:'');
-    const parsed=splitApiText(body,Number.isFinite(code)?code:200);
-    if(!parsed.ok)throw Error(parsed.msg||'Perintah Step Up ditolak ESP32.');
-    let data;try{data=JSON.parse(parsed.msg||'');}catch(_){throw Error('Balasan status Step Up tidak valid.');}
-    if(!data||typeof data.on!=='boolean')throw Error('State Step Up tidak ditemukan pada balasan ESP32.');
-    return data;
-  };
-  const requestStepUp=async(command,params={})=>{
-    const link=window.BmsLink;
-    if(!link||!link.isOpen()||typeof link.api!=='function')throw Error('ESP32 belum terhubung.');
-    // Timeout pendek karena operasi GPIO hanya mengubah arah/level pin.
-    return link.api(command,params,3000);
-  };
-  const refresh=async()=>{
-    if(refreshing||!isLinkOpen())return;
-    refreshing=true;
-    try{render(parseReply(await requestStepUp('step_up_status')));}
-    catch(error){
-      console.warn('Status Step Up gagal:',error);
-      if(knownOn===null){
-        stateLabel.textContent='Status belum terbaca: '+(error&&error.message?error.message:'koneksi terputus');
-        if(isLinkOpen()&&syncAttempts<3&&!syncRetryTimer){
-          syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;syncAttempts+=1;refresh();},800);
-        }
-      }
-    }
-    finally{refreshing=false;button.disabled=pending||!isLinkOpen()||knownOn===null;}
-  };
-  button.addEventListener('click',async()=>{
-    if(pending||knownOn===null)return;
-    if(!isLinkOpen()){stateLabel.textContent='ESP32 belum terhubung.';button.disabled=true;return;}
-    const nextOn=!knownOn;
-    pending=true;
-    button.disabled=true;
-    button.setAttribute('aria-busy','true');
-    button.dataset.pendingState=nextOn?'on':'off';
-    button.classList.add('is-pending');
-    stateLabel.textContent=nextOn?'Mengaktifkan Step Up...':'Mematikan Step Up...';
-    try{
-      const response=await requestStepUp('step_up_set',{state:nextOn?'on':'off'});
-      render(parseReply(response));
-    }catch(error){
-      stateLabel.textContent='Konfirmasi tertunda: '+(error&&error.message?error.message:'koneksi terputus')+'. Memeriksa state perangkat...';
-      // Perintah bisa saja diterapkan ESP32 meski ACK terputus; baca state aktual.
-      knownOn=null;
-      await refresh();
-    }finally{
-      pending=false;
-      button.setAttribute('aria-busy','false');
-      button.classList.remove('is-pending');
-      delete button.dataset.pendingState;
-      button.disabled=!isLinkOpen()||knownOn===null;
-    }
-  });
-  window.addEventListener('bms-configuration-message',event=>{
-    const message=event.detail||{};
-    if(message.type==='step_up')render(message);
-  });
-  window.addEventListener('bms-link-state',event=>{
-    const connected=Boolean(event.detail&&event.detail.connected)&&isLinkOpen();
-    if(!connected){
-      wasConnected=false;
-      clearTimeout(syncRetryTimer);
-      syncRetryTimer=null;
-      syncAttempts=0;
-      button.disabled=true;
-      return;
-    }
-    if(!wasConnected){
-      wasConnected=true;
-      knownOn=null;
-      syncAttempts=0;
-      button.disabled=true;
-      stateLabel.textContent='Menyinkronkan state GPIO0...';
-      refresh();
-    }
-  });
-  window.addEventListener('pageshow',()=>{if(isLinkOpen())refresh();});
-  if(isLinkOpen()){
-    wasConnected=true;
-    refresh();
-  }
-})();
-
 const cal=async()=>{
   try{
     const r=await apiOta('/api/cal/status');const status=r.msg||r.state;const active=/^Mode:\s*AKTIF/im.test(status);
@@ -559,3 +445,90 @@ updateTagOptions();updateSavedCount();updateSelectedSavedLabel();renderSavedTabl
   try{const saved=localStorage.getItem(CSV_KEY);if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed)){csvRows=parsed.filter(row=>row&&FIELDS.every(field=>typeof row[field]==='string'));updateClassOptions();if(csvRows.length)showMessage(csvRows.length+' data dimuat dari penyimpanan browser lokal.');}}}
   catch(error){showMessage('Data CSV lokal tidak dapat dibaca. Hapus lalu upload ulang file CSV.',true);}
 })();
+// ==================================================
+// UNIVERSAL GPIO CONTROL
+// ==================================================
+
+let gpioBusy = false;
+
+async function setGpio(pin, value) {
+  pin = Number(pin);
+  value = Number(value);
+
+  if (!Number.isInteger(pin) || pin < 0 || pin > 255) {
+    throw Error('Nomor GPIO tidak valid');
+  }
+
+  if (value !== 0 && value !== 1) {
+    throw Error('Value harus 0 atau 1');
+  }
+
+  // Kirim perintah GPIO
+  const accepted = await requestApi('/api/gpio/set', {
+    method: 'POST',
+    body: new URLSearchParams({
+      pin: String(pin),
+      value: String(value)
+    })
+  });
+
+  if (!accepted.ok || accepted.state !== 'ID') {
+    throw Error(accepted.msg || 'Perintah GPIO ditolak');
+  }
+
+  const id = accepted.msg.trim();
+
+  // Tunggu hasil mailbox
+  for (let i = 0; i < 50; i++) {
+    await sleep(200);
+
+    const result = await requestApi(
+      '/api/gpio/result?id=' + encodeURIComponent(id)
+    );
+
+    if (result.state === 'WAIT') continue;
+
+    if (!result.ok || result.state !== 'OK') {
+      throw Error(result.msg || 'GPIO gagal');
+    }
+
+    return result.msg;
+  }
+
+  throw Error('Timeout menunggu GPIO. Periksa status perangkat sebelum mencoba ulang.');
+}
+
+window.setGpio = setGpio;
+
+async function controlGpio(pin, value, button) {
+  if (gpioBusy) return;
+
+  gpioBusy = true;
+
+  const status = document.getElementById('gpio-status');
+  const buttons = document.querySelectorAll('.gpio-row button');
+
+  try {
+    buttons.forEach(b => b.disabled = true);
+
+    if (!status) {
+      throw Error('Elemen gpio-status tidak ditemukan');
+    }
+
+    status.textContent = `GPIO${pin}: Memproses...`;
+
+    const result = await setGpio(pin, value);
+
+    status.textContent = result;
+
+  } catch (error) {
+    if (status) {
+      status.textContent = `GPIO${pin}: ${error.message}`;
+    }
+  } finally {
+    gpioBusy = false;
+    buttons.forEach(b => b.disabled = false);
+  }
+}
+
+window.controlGpio = controlGpio;

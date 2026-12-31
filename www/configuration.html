@@ -5,21 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pengaturan · BQ4050</title>
 <link rel ="stylesheet" href ="./css/configuration.css"/>
-<style>
-  #step-up-control .step-up-control__header { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; }
-  #step-up-control .step-up-switch { display:inline-flex; align-items:center; justify-content:center; gap:11px; min-width:118px; min-height:54px; padding:7px 13px; border:1px solid #64748b; border-radius:999px; background:#1e293b; color:#f8fafc; font:700 14px/1 system-ui,sans-serif; cursor:pointer; transition:background .18s ease,border-color .18s ease,opacity .18s ease; }
-  #step-up-control .step-up-switch__track { position:relative; display:inline-block; flex:0 0 58px; width:58px; height:32px; border-radius:999px; background:#64748b; transition:background .18s ease; }
-  #step-up-control .step-up-switch__thumb { position:absolute; top:4px; left:4px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 4px #0006; transition:transform .18s ease; }
-  #step-up-control .step-up-switch[aria-checked="true"] { border-color:#16a34a; background:#14532d; }
-  #step-up-control .step-up-switch[aria-checked="true"] .step-up-switch__track { background:#16a34a; }
-  #step-up-control .step-up-switch[aria-checked="true"] .step-up-switch__thumb { transform:translateX(26px); }
-  #step-up-control .step-up-switch.is-pending { opacity:.8; }
-  #step-up-control .step-up-switch:disabled { cursor:not-allowed; opacity:.58; }
-  #step-up-control .step-up-switch:focus-visible { outline:3px solid #38bdf8; outline-offset:3px; }
-  #step-up-control #step-up-state { font-weight:700; }
-  #step-up-control #step-up-state:empty { display:none; }
-  @media (max-width:520px) { #step-up-control .step-up-control__header { align-items:flex-start; } #step-up-control .step-up-switch { min-height:50px; } }
-</style>
 </head>
 <body>
 <header class="page-heading">
@@ -63,20 +48,15 @@
   </div>
 </header>
 <main>
-  <section id="step-up-control" class="step-up-control" aria-labelledby="step-up-title">
-    <div class="step-up-control__header">
-      <div>
-        <h2 id="step-up-title">Step Up Power Control</h2>
-        <p id="step-up-state" role="status" aria-live="polite">Menyinkronkan state GPIO0...</p>
-      </div>
-      <button id="step-up-toggle" class="step-up-switch" type="button" role="switch"
-              aria-label="Step Up Power Control" aria-checked="false" aria-busy="false" disabled>
-        <span class="step-up-switch__track" aria-hidden="true"><span class="step-up-switch__thumb"></span></span>
-        <span id="step-up-toggle-label">OFF</span>
-      </button>
-    </div>
-    <p id="step-up-hint" class="step-up-control__hint">Menunggu koneksi ESP32.</p>
-  </section>
+  <div class="gpio-row">
+  <button onclick="controlGpio(0, 0, this)">
+    STEP UP ON
+  </button>
+
+  <button onclick="controlGpio(0, 1, this)">
+    STEP UP OFF
+  </button>
+</div>
   <div>
     <section id="csv-db">
       <h2>Database Data Flash (CSV Lokal)</h2>
